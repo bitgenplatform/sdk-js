@@ -50,6 +50,24 @@ export const BankDirection = Object.freeze({
 /** The values of `BankDirection` */
 export type BankDirection = (typeof BankDirection)[keyof typeof BankDirection]
 
+/** States of a module a bot serves — `BotApplication.state` */
+export const BotApplicationState = Object.freeze({
+  ENABLED: 'ENABLED',
+  PENDING: 'PENDING',
+  SUSPENDED: 'SUSPENDED',
+} as const)
+/** The values of `BotApplicationState` */
+export type BotApplicationState = (typeof BotApplicationState)[keyof typeof BotApplicationState]
+
+/** States of a bot — `Bot.state`, compare it with `BotState.ENABLED` */
+export const BotState = Object.freeze({
+  ENABLED: 'ENABLED',
+  CLOSED: 'CLOSED',
+  FROZEN: 'FROZEN',
+} as const)
+/** The values of `BotState` */
+export type BotState = (typeof BotState)[keyof typeof BotState]
+
 /** States of a connector — `Core.state`; also the `state` filter of `client.core.list` */
 export const CoreState = Object.freeze({
   ENABLED: 'ENABLED',
@@ -85,6 +103,23 @@ export const CustomerState = Object.freeze({
 } as const)
 /** The values of `CustomerState` */
 export type CustomerState = (typeof CustomerState)[keyof typeof CustomerState]
+
+/** Categories of an extension — `BotExtension.category` */
+export const ExtensionCategory = Object.freeze({
+  AI: 'AI',
+  CGP: 'CGP',
+  MISC: 'MISC',
+} as const)
+/** The values of `ExtensionCategory` */
+export type ExtensionCategory = (typeof ExtensionCategory)[keyof typeof ExtensionCategory]
+
+/** States of an extension — `BotExtension.state` */
+export const ExtensionState = Object.freeze({
+  ENABLED: 'ENABLED',
+  DISABLED: 'DISABLED',
+} as const)
+/** The values of `ExtensionState` */
+export type ExtensionState = (typeof ExtensionState)[keyof typeof ExtensionState]
 
 /** `KYC` (a person) or `KYB` (a business) — `Identity.mode` */
 export const IdentityMode = Object.freeze({
@@ -179,6 +214,100 @@ export const StakingPositionState = Object.freeze({
 } as const)
 /** The values of `StakingPositionState` */
 export type StakingPositionState = (typeof StakingPositionState)[keyof typeof StakingPositionState]
+
+/** States of an automated-trading strategy — `Strategy.state` */
+export const StrategyState = Object.freeze({
+  RUNNING: 'RUNNING',
+  PAUSED: 'PAUSED',
+  CLOSING: 'CLOSING',
+  CLOSED: 'CLOSED',
+} as const)
+/** The values of `StrategyState` */
+export type StrategyState = (typeof StrategyState)[keyof typeof StrategyState]
+
+/** Risk profile of a strategy — the four first buy and sell in real time, `DCA` buys at every due date and holds */
+export const StrategyRisk = Object.freeze({
+  PRUDENT: 'PRUDENT',
+  BALANCED: 'BALANCED',
+  DYNAMIC: 'DYNAMIC',
+  OFFENSIVE: 'OFFENSIVE',
+  DCA: 'DCA',
+} as const)
+/** The values of `StrategyRisk` */
+export type StrategyRisk = (typeof StrategyRisk)[keyof typeof StrategyRisk]
+
+/** Pace of a strategy — `AUTO` is real time; a `DCA` takes a dated pace */
+export const StrategyFrequency = Object.freeze({
+  AUTO: 'AUTO',
+  DAILY: 'DAILY',
+  WEEKLY: 'WEEKLY',
+  MONTHLY: 'MONTHLY',
+} as const)
+/** The values of `StrategyFrequency` */
+export type StrategyFrequency = (typeof StrategyFrequency)[keyof typeof StrategyFrequency]
+
+/** Who spreads the capital over the universe — only `AUTO` is accepted on a write */
+export const StrategyAllocation = Object.freeze({
+  AUTO: 'AUTO',
+  MANUAL: 'MANUAL',
+} as const)
+/** The values of `StrategyAllocation` */
+export type StrategyAllocation = (typeof StrategyAllocation)[keyof typeof StrategyAllocation]
+
+/** What a closing does with the positions — `KEEP` delivers them to the custody wallets of the bot */
+export const StrategyClosing = Object.freeze({
+  SELL_ALL: 'SELL_ALL',
+  KEEP: 'KEEP',
+} as const)
+/** The values of `StrategyClosing` */
+export type StrategyClosing = (typeof StrategyClosing)[keyof typeof StrategyClosing]
+
+/** Which emails the supervisor of the bot receives — a strategy stuck for want of funds is reported whatever this says */
+export const StrategyNotifyMode = Object.freeze({
+  EVERY_ORDER: 'EVERY_ORDER',
+  THRESHOLDS: 'THRESHOLDS',
+  DAILY: 'DAILY',
+  NEVER: 'NEVER',
+} as const)
+/** The values of `StrategyNotifyMode` */
+export type StrategyNotifyMode = (typeof StrategyNotifyMode)[keyof typeof StrategyNotifyMode]
+
+/** What a line of the journal of a strategy is — `StrategyJournalEntry.event` */
+export const StrategyJournalEvent = Object.freeze({
+  BUY: 'buy',
+  SELL: 'sell',
+  GUARD: 'guard',
+  PAUSED: 'paused',
+  CLOSING: 'closing',
+  CLOSED: 'closed',
+  IDLE: 'idle',
+  RESUMED: 'resumed',
+  DELIVERING: 'delivering',
+  DELIVERED: 'delivered',
+  DUST: 'dust',
+  FAILED: 'failed',
+} as const)
+/** The values of `StrategyJournalEvent` */
+export type StrategyJournalEvent = (typeof StrategyJournalEvent)[keyof typeof StrategyJournalEvent]
+
+/** Why a guard rail or a closing placed an order — the `reason` of an `aitrading.action` delivery, `null` when the engine decided */
+export const StrategyExitReason = Object.freeze({
+  STOP_LOSS: 'stop_loss',
+  TAKE_PROFIT: 'take_profit',
+  TRAILING_STOP: 'trailing_stop',
+  CLOSED: 'closed',
+} as const)
+/** The values of `StrategyExitReason` */
+export type StrategyExitReason = (typeof StrategyExitReason)[keyof typeof StrategyExitReason]
+
+/** Why a strategy is resting — `Strategy.idleReason`, `null` when it runs normally */
+export const StrategyIdleReason = Object.freeze({
+  ORGANIZATION_DISABLED: 'organization_disabled',
+  EXTENSION_UNAVAILABLE: 'extension_unavailable',
+  BOT_UNAVAILABLE: 'bot_unavailable',
+} as const)
+/** The values of `StrategyIdleReason` */
+export type StrategyIdleReason = (typeof StrategyIdleReason)[keyof typeof StrategyIdleReason]
 
 /** States of a webhook subscription (`Subscriber.state`) and of an event of the catalogue (`WebhookType.state`) — `ARCHIVED` ones are left out of `client.webhooks.list` unless `includeArchived` */
 export const SubscriberState = Object.freeze({
@@ -276,6 +405,8 @@ export const WebhookEventName = Object.freeze({
   STAKING_CLAIMED: 'staking.claimed',
   ALERT_OPENED: 'alert.opened',
   ALERT_STATUS: 'alert.status',
+  AITRADING_SETUP: 'aitrading.setup',
+  AITRADING_ACTION: 'aitrading.action',
 } as const)
 /** Known event names — the catalogue may grow: any string is accepted */
 export type WebhookEventName = (typeof WebhookEventName)[keyof typeof WebhookEventName] | (string & {})

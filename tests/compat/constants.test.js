@@ -9,9 +9,13 @@ const EXPECTED = {
   ApikeyState: { ENABLED: 'ENABLED', REVOKED: 'REVOKED' },
   AssetState: { AVAILABLE: 'AVAILABLE', UNAVAILABLE: 'UNAVAILABLE', ARCHIVED: 'ARCHIVED', HIDDEN: 'HIDDEN' },
   BankDirection: { ALL: 'ALL', DEPOSIT: 'DEPOSIT', WITHDRAWAL: 'WITHDRAWAL', PURCHASE: 'PURCHASE', SELL: 'SELL' },
+  BotApplicationState: { ENABLED: 'ENABLED', PENDING: 'PENDING', SUSPENDED: 'SUSPENDED' },
+  BotState: { ENABLED: 'ENABLED', CLOSED: 'CLOSED', FROZEN: 'FROZEN' },
   CoreState: { ENABLED: 'ENABLED', DISABLED: 'DISABLED' },
   CoreType: { IDENTITY: 'IDENTITY', AML: 'AML', TRADING: 'TRADING', CUSTODY: 'CUSTODY', STAKING: 'STAKING', RAMP: 'RAMP' },
   CustomerState: { CREATED: 'CREATED', ENABLED: 'ENABLED', CLOSED: 'CLOSED', FROZEN: 'FROZEN' },
+  ExtensionCategory: { AI: 'AI', CGP: 'CGP', MISC: 'MISC' },
+  ExtensionState: { ENABLED: 'ENABLED', DISABLED: 'DISABLED' },
   IdentityMode: { KYC: 'KYC', KYB: 'KYB' },
   IdentityState: { CREATED: 'CREATED', IN_PROGRESS: 'IN_PROGRESS', WAIT: 'WAIT', PENDING: 'PENDING', VALIDATED: 'VALIDATED', REJECTED: 'REJECTED', FROZEN: 'FROZEN', EXPIRED: 'EXPIRED', CLOSED: 'CLOSED' },
   Locale: { FR: 'FR', EN: 'EN' },
@@ -21,6 +25,18 @@ const EXPECTED = {
   StakingMovementKind: { STAKE: 'STAKE', UNSTAKE: 'UNSTAKE', WITHDRAW: 'WITHDRAW', REWARD: 'REWARD' },
   StakingMovementState: { REQUESTED: 'REQUESTED', PENDING: 'PENDING', COMPLETED: 'COMPLETED', FAILED: 'FAILED', CANCELED: 'CANCELED' },
   StakingPositionState: { CREATED: 'CREATED', ENABLED: 'ENABLED', UNSTAKING: 'UNSTAKING', CLOSED: 'CLOSED', FAILED: 'FAILED' },
+  StrategyState: { RUNNING: 'RUNNING', PAUSED: 'PAUSED', CLOSING: 'CLOSING', CLOSED: 'CLOSED' },
+  StrategyRisk: { PRUDENT: 'PRUDENT', BALANCED: 'BALANCED', DYNAMIC: 'DYNAMIC', OFFENSIVE: 'OFFENSIVE', DCA: 'DCA' },
+  StrategyFrequency: { AUTO: 'AUTO', DAILY: 'DAILY', WEEKLY: 'WEEKLY', MONTHLY: 'MONTHLY' },
+  StrategyAllocation: { AUTO: 'AUTO', MANUAL: 'MANUAL' },
+  StrategyClosing: { SELL_ALL: 'SELL_ALL', KEEP: 'KEEP' },
+  StrategyNotifyMode: { EVERY_ORDER: 'EVERY_ORDER', THRESHOLDS: 'THRESHOLDS', DAILY: 'DAILY', NEVER: 'NEVER' },
+  StrategyJournalEvent: {
+    BUY: 'buy', SELL: 'sell', GUARD: 'guard', PAUSED: 'paused', CLOSING: 'closing', CLOSED: 'closed',
+    IDLE: 'idle', RESUMED: 'resumed', DELIVERING: 'delivering', DELIVERED: 'delivered', DUST: 'dust', FAILED: 'failed',
+  },
+  StrategyExitReason: { STOP_LOSS: 'stop_loss', TAKE_PROFIT: 'take_profit', TRAILING_STOP: 'trailing_stop', CLOSED: 'closed' },
+  StrategyIdleReason: { ORGANIZATION_DISABLED: 'organization_disabled', EXTENSION_UNAVAILABLE: 'extension_unavailable', BOT_UNAVAILABLE: 'bot_unavailable' },
   SubscriberState: { ENABLED: 'ENABLED', ARCHIVED: 'ARCHIVED' },
   TradingDirection: { BUY: 'buy', SELL: 'sell' },
   TransactionDirection: { IN: 'IN', OUT: 'OUT' },
@@ -42,11 +58,12 @@ const EXPECTED = {
     TRADING_BUY: 'trading.buy', TRADING_SELL: 'trading.sell',
     STAKING_REQUESTED: 'staking.requested', STAKING_STATUS: 'staking.status', STAKING_REWARDS: 'staking.rewards', STAKING_CLAIMED: 'staking.claimed',
     ALERT_OPENED: 'alert.opened', ALERT_STATUS: 'alert.status',
+    AITRADING_SETUP: 'aitrading.setup', AITRADING_ACTION: 'aitrading.action',
   },
 }
 
-test('the 25 constant objects (Env, Asset + 23 enumerated sets): exact keys and values, declaration order, frozen', () => {
-  assert.equal(Object.keys(EXPECTED).length, 25)
+test('the 38 constant objects (Env, Asset + 36 enumerated sets): exact keys and values, declaration order, frozen', () => {
+  assert.equal(Object.keys(EXPECTED).length, 38)
   for (const [name, expected] of Object.entries(EXPECTED)) {
     const actual = sdk[name]
     assert.ok(actual !== undefined, `${name} is exported`)
@@ -55,7 +72,7 @@ test('the 25 constant objects (Env, Asset + 23 enumerated sets): exact keys and 
     assert.ok(Object.isFrozen(actual), `${name} is frozen`)
     assert.equal(new Set(Object.values(actual)).size, Object.values(actual).length, `${name}: no duplicate value`)
   }
-  assert.equal(Object.keys(sdk.WebhookEventName).length, 33)
+  assert.equal(Object.keys(sdk.WebhookEventName).length, 35)
   // no constant object is exported without being listed here (and vice versa)
   const exported = Object.entries(sdk).filter(([, value]) => typeof value === 'object' && value !== null && Object.isFrozen(value)).map(([name]) => name)
   assert.deepEqual(exported.sort(), Object.keys(EXPECTED).sort())

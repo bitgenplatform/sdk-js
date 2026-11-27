@@ -1,4 +1,4 @@
-# @bitgen/sdk — v1.0.8
+# @bitgen/sdk — v1.1.0
 
 Official Node.js SDK for the BITGEN API v4 — server-side, TypeScript, ESM and CommonJS, no runtime dependency.
 Install it with `npm install @bitgen/sdk` (Node.js 20 or later).
@@ -33,6 +33,8 @@ Resources, in the order of an integration:
 - [Connectors](readme/resource/core.md) — `client.core`
 - [Webhooks](readme/resource/webhooks.md) — `client.webhooks`
 - [API keys](readme/resource/apikeys.md) — `client.apikeys`
+- [Bots](readme/resource/bot.md) — `client.bot`
+- [Automated trading](readme/resource/autotrading.md) — `client.autotrading`
 - [Assets](readme/resource/asset.md) — `client.asset`
 
 ## License

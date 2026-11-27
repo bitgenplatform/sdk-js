@@ -27,7 +27,7 @@ The API handles crypto amounts as **strings** (up to 18 decimals): a JavaScript 
 - rejects, with a `TypeError` and before any request, an empty string, a negative or non-finite number, and a number that `String()` would write in exponent notation (`1e-8`, `1e21`): pass those as strings;
 - never rounds or reformats a string: `'0.000000000000000001'` reaches the API untouched.
 
-**Prefer strings**, even for EUR. In responses, crypto quantities are strings (`Wallet.balance`, `Order.amount`, `StakingMovement.amount`) and EUR amounts are numbers with 2 decimals (`BankAccount.balance`, `BankOperation.amount`, `StakingPortfolio.balances`).
+**Prefer strings**, even for EUR. In responses, crypto quantities are strings (`Wallet.balance`, `Order.amount`, `StakingMovement.amount`) and EUR amounts are numbers with 2 decimals (`BankAccount.balance`, `BankOperation.amount`, `StakingPortfolio.balances`) — except in [Automated trading](resource/autotrading.md), where **every** EUR amount is a string, in and out.
 
 **Minimums.** Purchases, sales, on-chain withdrawals and staking movements have minimums — set by BITGEN per environment, subject to change, never hard-coded in the SDK. The API's answer is the source of truth: `416 invalid_amount` for a purchase or a sale, `416 withdraw_below_minimum` for an on-chain withdrawal, `422 amount_below_minimum` for a staking movement. For staking, the provider's minimums are readable in its configuration (`client.staking.providers()`, [Staking](resource/staking.md#providers)).
 
@@ -46,11 +46,11 @@ interface Page<T> { count: number, items: T[] }
 const { count, items } = await client.customer.list({ offset: 0, limit: 50 })
 ```
 
-`client.core.list` is not paginated: its `count` is everything that matches.
+`client.core.list` and `client.bot.modules` are not paginated: their `count` is everything that matches. `client.autotrading.journal` is the one paginated list with a bound: it pages inside a window of ten thousand lines, and its `count` stops there ([Automated trading](resource/autotrading.md#journal)).
 
 ## Query booleans
 
-The boolean filters of the lists — `includeClosed` (`customer.list`), `includeRevoked` (`apikeys.list`), `includeArchived` (`webhooks.list`) — are sent as `true` / `false`. The API also reads `1` / `0`, treats an absent parameter as `false`, and answers `422 invalid_<param>` for any other value: `invalid_include_closed`, `invalid_include_revoked`, `invalid_include_archived`.
+The boolean filters of the lists — `includeClosed` (`customer.list`, `bot.list`, `autotrading.list`), `includeRevoked` (`apikeys.list`), `includeArchived` (`webhooks.list`) — are sent as `true` / `false`. The API also reads `1` / `0`, treats an absent parameter as `false`, and answers `422 invalid_<param>` for any other value: `invalid_include_closed`, `invalid_include_revoked`, `invalid_include_archived`.
 
 ## Assets
 

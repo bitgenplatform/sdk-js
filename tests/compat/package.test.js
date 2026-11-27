@@ -105,7 +105,7 @@ const JS_EXPECTED = {
   Env: { PRODUCTION: 'production', SANDBOX: 'sandbox', STAGING: 'staging', LOCALHOST: 'localhost' },
   Asset: { BTC: 'btc', ETH: 'eth', USDC: 'usdc', XRP: 'xrp', SOL: 'sol' },
   frozen: true,
-  constants: ['STAKING', 'buy', 'FR', 33, true, ['AVAILABLE', 'UNAVAILABLE', 'ARCHIVED', 'HIDDEN']],
+  constants: ['STAKING', 'buy', 'FR', 35, true, ['AVAILABLE', 'UNAVAILABLE', 'ARCHIVED', 'HIDDEN']],
 }
 
 test('JavaScript ESM consumer (import from .mjs)', () => {
@@ -133,7 +133,7 @@ const TS_EXPECTED = {
   bankHistories: [0, 5], bankOp: 'DEPOSIT', walletHistory: true, portfolioUuid: null, orderState: 'FILLED',
   txAlerts: [true, 'KYT'], coreAssets: ['ETH', null], staking: ['p', 'something-new', 1],
   webhooks: ['sent', 'something.new', null], apikeys: [null, 'Hub', 200],
-  constants: ['STAKING', 'RAMP', 'buy', 'custody.sent', 'something.new', 17, 4, true, 33, 'B2B', true, true, 'ARCHIVED'],
+  constants: ['STAKING', 'RAMP', 'buy', 'custody.sent', 'something.new', 17, 4, true, 35, 'B2B', true, true, 'ARCHIVED'],
 }
 
 for (const [name, project] of Object.entries(TS_PROJECTS)) {

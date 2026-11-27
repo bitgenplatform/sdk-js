@@ -1,7 +1,9 @@
 import { HttpClient } from './http.js'
 import { ApikeysResource } from './resources/apikeys.js'
 import { AssetResource } from './resources/asset.js'
+import { AutotradingResource } from './resources/autotrading.js'
 import { BankResource } from './resources/bank.js'
+import { BotResource } from './resources/bot.js'
 import { CoreResource } from './resources/core.js'
 import { CustodyResource } from './resources/custody.js'
 import { CustomerResource } from './resources/customer.js'
@@ -28,6 +30,8 @@ export class BitgenClient {
   readonly staking: StakingResource
   readonly webhooks: WebhooksResource
   readonly apikeys: ApikeysResource
+  readonly bot: BotResource
+  readonly autotrading: AutotradingResource
 
   constructor(config: BitgenConfig) {
     this.http = new HttpClient(config)
@@ -42,5 +46,7 @@ export class BitgenClient {
     this.staking = new StakingResource(this.http, this.core)
     this.webhooks = new WebhooksResource(this.http)
     this.apikeys = new ApikeysResource(this.http)
+    this.bot = new BotResource(this.http)
+    this.autotrading = new AutotradingResource(this.http)
   }
 }

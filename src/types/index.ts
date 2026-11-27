@@ -1,5 +1,7 @@
 import type { Env } from '../constants.js'
 import type { Asset as AssetModel } from './asset.js'
+import type { Bot, BotApplication } from './bot.js'
+import type { Strategy } from './autotrading.js'
 import type { Account, Customer } from './customer.js'
 import type { OrderUser } from './trading.js'
 
@@ -21,7 +23,7 @@ export interface BitgenConfig {
 
 // ─── Shared ───────────────────────────────────────────────────────────────────
 
-/** `{ uuid }` — what a creation answers (`customer.create`, `bank.credit`, `staking.stake`, `webhooks.subscribe`); carries a customer's uuid where it is one */
+/** `{ uuid }` — what a creation answers (`customer.create`, `bank.credit`, `staking.stake`, `webhooks.subscribe`, `bot.create`, `autotrading.create`); carries a customer's uuid where it is one */
 export interface Created {
   uuid: string
 }
@@ -37,7 +39,7 @@ export interface AssetRef {
 export type AssetInput = string | AssetModel | AssetRef
 
 /**
- * A user as a transaction or a staking movement references them — `{ uuid, state, login, account: { firstname, lastname, fin } }`:
+ * A user as a transaction, a staking movement or a strategy references them — `{ uuid, state, login, account: { firstname, lastname, fin } }`:
  * the customer (`owner`) or the compliance officer in charge (`assignee`). An `owner` carries the customer's uuid.
  */
 export interface UserSummary {
@@ -54,7 +56,7 @@ export interface OrganizationHub {
   name: string
 }
 
-/** An organization as a transaction or a staking movement references it — `hub` is only given on a transaction */
+/** An organization as a transaction, a staking movement or a strategy references it — `hub` is only given on a transaction */
 export interface OrganizationSummary {
   uuid: string
   state: string
@@ -68,6 +70,15 @@ export interface OrganizationSummary {
  * the `user` of an `Order`, the `owner` of a `Transaction` or of a `StakingMovement`. The SDK sends the uuid.
  */
 export type UserRef = string | Created | Customer | Account | UserSummary | OrderUser
+
+/** A bot as accepted by every method expecting one: its uuid, or one of the models that carry it — the `Created` of `bot.create`, or a `Bot` */
+export type BotRef = string | Created | Bot
+
+/** A module as accepted by every method expecting one: its uuid, or a `BotApplication` returned by the SDK */
+export type BotModuleRef = string | BotApplication
+
+/** A strategy as accepted by every method expecting one: its uuid, or one of the models that carry it — the `Created` of `autotrading.create`, or a `Strategy` */
+export type StrategyRef = string | Created | Strategy
 
 /** An amount as accepted by the SDK — always sent to the API as a string; prefer strings, a `number` only keeps ~15 significant digits */
 export type Amount = string | number
@@ -213,3 +224,34 @@ export type {
   ApikeyLog,
   ApikeyListParams,
 } from './apikeys.js'
+
+export type {
+  BotState,
+  BotApplicationState,
+  ExtensionState,
+  ExtensionCategory,
+  BotExtension,
+  BotApplication,
+  Bot,
+  BotListParams,
+} from './bot.js'
+
+export type {
+  StrategyState,
+  StrategyRisk,
+  StrategyFrequency,
+  StrategyAllocation,
+  StrategyClosing,
+  StrategyNotifyMode,
+  StrategyJournalEvent,
+  StrategyExitReason,
+  StrategyIdleReason,
+  StrategyGuards,
+  Strategy,
+  StrategyInput,
+  StrategyListParams,
+  StrategyRatios,
+  StrategyHistory,
+  StrategyJournalEntry,
+  AutotradingPortfolio,
+} from './autotrading.js'

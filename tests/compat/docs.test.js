@@ -165,7 +165,7 @@ test('documentation: no API route or path in the published documentation', () =>
 function apiRoutesIn(pages) {
   const route = /\b(GET|POST|PUT|PATCH|DELETE)\s+\/[^\s`"']*/g
   // a bare API path between backticks or quotes (prose, tables, code blocks alike)
-  const path = /[`"']\/(?:customer|account|bank|custody|trading|transaction|staking|applications|webhooks?|organization\/|asset|ticker)(?:[/?{][^`"']*)?[`"']/g
+  const path = /[`"']\/(?:customer|account|bank|custody|trading|transaction|staking|applications|webhooks?|organization\/|asset|ticker|bot)(?:[/?{][^`"']*)?[`"']/g
   // the `path` of an ApikeyLog is a value the API returns ("GET /custody/…"), shown as such in apikeys.md
   const allowed = { 'readme/resource/apikeys.md': ['GET /custody/…'] }
   const failures = []
