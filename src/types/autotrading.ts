@@ -188,7 +188,7 @@ export interface StrategyJournalEntry {
    * What the line is about, when it has one — `stop_loss`, `take_profit` or `trailing_stop` on a `guard`
    * (see `StrategyExitReason`); `daily_loss` or `losing_streak` on a `paused`; `end_date` or
    * `capital_consumed` on a `closing`; `SELL_ALL` or `KEEP` on a `closed`; an idle reason on an `idle`;
-   * `order_refused`, `sale_not_executed`, `insufficient_funds` or `daily_buy_limit_exceeded` on a `failed`
+   * `order_refused`, `sale_not_executed`, `buy_not_converted`, `insufficient_funds` or `daily_buy_limit_exceeded` on a `failed`
    */
   reason: string | null
   /** ISO code of the asset of the line */

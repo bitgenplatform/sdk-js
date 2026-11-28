@@ -160,7 +160,7 @@ export const OrderSide = Object.freeze({
 /** The values of `OrderSide` */
 export type OrderSide = (typeof OrderSide)[keyof typeof OrderSide]
 
-/** States of an order — `Order.state`. A purchase goes `REGISTERED` → `EXECUTING` → `FILLED` → `DELIVERING` → `DONE`; a sale `REGISTERED` → `TRANSFERRING` → `DEPOSITED` → `EXECUTING` → `FILLED` → `DONE`. `PARKED`: executed but nothing was received (terminal); `FAILED` */
+/** States of an order — `Order.state`. A purchase goes `REGISTERED` → `EXECUTING` → `FILLED` → `DELIVERING` → `DONE`; a sale `REGISTERED` → `TRANSFERRING` → `DEPOSITED` → `EXECUTING` → `FILLED` → `DONE`. `PARKED`: executed but nothing was received (terminal) — what is left on the exchange is sold and the EUR credited to the account; `FAILED` */
 export const OrderState = Object.freeze({
   REGISTERED: 'REGISTERED',
   TRANSFERRING: 'TRANSFERRING',

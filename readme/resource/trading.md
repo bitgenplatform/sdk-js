@@ -93,10 +93,10 @@ Returns an `Order`:
 | Field | Description |
 |---|---|
 | `uuid` | The order — the `tunnel` of `buy` / `sell` |
-| `state` | A purchase goes `OrderState.REGISTERED` → `EXECUTING` → `FILLED` → `DELIVERING` → `DONE`; a sale `REGISTERED` → `TRANSFERRING` → `DEPOSITED` → `EXECUTING` → `FILLED` → `DONE`. `FAILED` and `PARKED` are terminal, reached before anything of the target asset was received: `FAILED` from `REGISTERED` or `EXECUTING` for a purchase (the EUR reserve is released), from `REGISTERED`, `TRANSFERRING` or `EXECUTING` for a sale (the crypto goes back to the wallet); `PARKED` from `EXECUTING` only — executed, but nothing of the target asset was received; the BITGEN team takes over |
+| `state` | A purchase goes `OrderState.REGISTERED` → `EXECUTING` → `FILLED` → `DELIVERING` → `DONE`; a sale `REGISTERED` → `TRANSFERRING` → `DEPOSITED` → `EXECUTING` → `FILLED` → `DONE`. `FAILED` and `PARKED` are terminal, reached before anything of the target asset was received: `FAILED` from `REGISTERED` or `EXECUTING` for a purchase (the EUR reserve is released), from `REGISTERED`, `TRANSFERRING` or `EXECUTING` for a sale (the crypto goes back to the wallet); `PARKED` from `EXECUTING` only — executed, but nothing of the target asset was received; the platform then sells what is left on the exchange and credits the EUR account with what that sale brings, through a sale that carries a `reference` prefixed `residual:` and shows up in `list()`, and BITGEN recovers by hand only what that sale cannot carry |
 | `side` | `OrderSide.BUY` or `OrderSide.SELL` |
 | `amount` | What was asked, as a string: EUR for a purchase (`"25.00"`), a crypto quantity for a sale |
-| `reference` | The idempotency key given, or `null` |
+| `reference` | The idempotency key of the order, or `null` |
 | `received` | What the customer got, or `null`: the crypto quantity for a purchase, the EUR credited for a sale |
 | `executedPrice` | The EUR price of the token, or `null` |
 | `fee` | Exchange fee, in EUR, or `null` |
