@@ -4,7 +4,7 @@ Automated trading is a module your organization installs to invest **for its own
 
 The bot assigned to the module holds the funds: its EUR account pays for the purchases, and its custody wallets receive the assets whenever a strategy delivers them rather than holding them on the exchange. `client.autotrading` creates strategies, reads and reconfigures them, pauses, resumes or closes them, and reads the curve, the journal and the portfolio.
 
-A strategy runs in one of two regimes, decided by `risk`: the four real-time profiles (`PRUDENT`, `BALANCED`, `DYNAMIC`, `OFFENSIVE`) buy and sell over and over and leave the assets on the exchange of the platform; `DCA` buys `installment` at every due date, holds, and has its assets delivered to the custody wallets of the bot. Whatever the regime, `capital` is a ceiling the strategy never goes past.
+A strategy runs in one of two regimes, decided by `risk`: the four real-time profiles (`PRUDENT`, `BALANCED`, `DYNAMIC`, `OFFENSIVE`) buy and sell over and over and leave the assets on the exchange of the platform; `DCA` buys `installment` at every due date, holds, and has its assets delivered to the custody wallets of the bot. Whatever the regime, `capital` is a ceiling the strategy never goes past, gains included: what a sale brings stays on the EUR account of the bot, and raising `capital` is what puts it to work.
 
 **The module must be ready before a strategy can be created**: installed in your organization, enabled, and served by a bot ([Bots](bot.md)) whose EUR account is funded ([Bank accounts](bank.md)). `create` and `update` answer `412` while it is not; the reads and `pause` / `resume` / `close` answer whatever the state of the module, so a strategy can always be read and closed.
 
@@ -48,7 +48,6 @@ const created = await client.autotrading.create({
   risk: StrategyRisk.DYNAMIC,
   frequency: StrategyFrequency.AUTO,
   assets: ['BTC', 'ETH'],
-  reinvest: true,
   closing: StrategyClosing.SELL_ALL,
   notifyMode: StrategyNotifyMode.THRESHOLDS,
   stopLoss: true,
@@ -131,7 +130,6 @@ await client.autotrading.update('STRATEGY_UUID', {
   risk: StrategyRisk.DYNAMIC,
   frequency: StrategyFrequency.AUTO,
   assets: ['BTC', 'ETH'],
-  reinvest: true,
   closing: StrategyClosing.SELL_ALL,
   notifyMode: StrategyNotifyMode.THRESHOLDS,
   stopLoss: true,
@@ -278,7 +276,6 @@ In addition to the [common errors](../errors.md#common-errors):
 | `422` | `invalid_frequency` | `frequency` is unknown, or `AUTO` on a `DCA` |
 | `422` | `invalid_end_date` | `endDate` is not a day in the future |
 | `422` | `invalid_allocation` | `allocation` is not `AUTO` |
-| `422` | `invalid_reinvest` | `reinvest` is not a boolean value |
 | `422` | `invalid_closing` | `closing` is not `SELL_ALL` or `KEEP` |
 | `422` | `invalid_notify_mode` | `notifyMode` is not one of the four modes |
 | `422` | `invalid_include_closed` | `includeClosed` is not a boolean value |

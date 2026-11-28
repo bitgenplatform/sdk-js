@@ -26,7 +26,7 @@ const STRATEGY_BODY = {
     account: { firstname: 'Bot-xTsIUym8872s', lastname: null, fin: null },
   },
   name: 'Large cap momentum', assets: ['BTC', 'ETH'], capital: '250.00', installment: null,
-  allocation: 'AUTO', allocations: [], reinvest: true, risk: 'DYNAMIC', frequency: 'AUTO',
+  allocation: 'AUTO', allocations: [], risk: 'DYNAMIC', frequency: 'AUTO',
   endDate: null, closing: 'SELL_ALL', guards: GUARDS, notifyMode: 'THRESHOLDS',
   closedAt: null, nextRunAt: 1701174600, idleReason: null, losingStreak: 0,
   realisedGains: '0.00', trades: 2, engaged: '150.00',
@@ -62,7 +62,7 @@ const JOURNAL_BODY = {
 }
 const FRAME = {
   name: 'Large cap momentum', capital: '250.00', risk: StrategyRisk.DYNAMIC, frequency: StrategyFrequency.AUTO,
-  assets: ['BTC', 'ETH'], allocation: StrategyAllocation.AUTO, reinvest: true,
+  assets: ['BTC', 'ETH'], allocation: StrategyAllocation.AUTO,
   closing: StrategyClosing.SELL_ALL, notifyMode: StrategyNotifyMode.THRESHOLDS,
   stopLoss: true, stopLossPercent: '10', takeProfit: true, takeProfitPercent: '25',
   trailingStop: false, trailingStopPercent: '8',
@@ -100,7 +100,7 @@ test('autotrading.create → POST the whole frame, amounts and percentages as st
   assert.equal(api.last().url, '/extension/autotrading/strategy')
   assert.deepEqual(api.lastBody(), {
     name: 'Large cap momentum', capital: '250.00', risk: 'DYNAMIC', frequency: 'AUTO',
-    assets: ['BTC', 'ETH'], allocation: 'AUTO', reinvest: true, closing: 'SELL_ALL', notifyMode: 'THRESHOLDS',
+    assets: ['BTC', 'ETH'], allocation: 'AUTO', closing: 'SELL_ALL', notifyMode: 'THRESHOLDS',
     stopLoss: true, takeProfit: true, trailingStop: false, orderLimits: true, autoPause: true,
     stopLossPercent: '10', takeProfitPercent: '25', trailingStopPercent: '8',
     maxOrderPercent: '25', minOrderAmount: '10', autoPauseLoss: '5', autoPauseStreak: '3',

@@ -70,8 +70,6 @@ export interface Strategy {
   allocation: StrategyAllocation
   /** Weights of the universe — an empty list while the bot spreads the capital itself */
   allocations: Record<string, string> | []
-  /** Whether the gains go back to work */
-  reinvest: boolean
   risk: StrategyRisk
   frequency: StrategyFrequency
   /** Last day of the strategy (epoch seconds) — `null` when it has none */
@@ -117,8 +115,6 @@ export interface StrategyInput {
   endDate?: string
   /** Only `AUTO` is accepted: the bot alone spreads the capital over the universe */
   allocation?: Extract<StrategyAllocation, 'AUTO'>
-  /** `true` by default: the gains go back to work */
-  reinvest?: boolean
   /** `SELL_ALL` by default */
   closing?: StrategyClosing
   /** `THRESHOLDS` by default */

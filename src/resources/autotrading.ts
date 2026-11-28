@@ -108,7 +108,6 @@ function strategyBody(params: StrategyInput): Record<string, unknown> {
   }
   if (params.endDate !== undefined) body.endDate = params.endDate
   if (params.allocation !== undefined) body.allocation = params.allocation
-  if (params.reinvest !== undefined) body.reinvest = params.reinvest
   if (params.closing !== undefined) body.closing = params.closing
   if (params.notifyMode !== undefined) body.notifyMode = params.notifyMode
 

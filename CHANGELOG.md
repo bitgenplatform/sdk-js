@@ -1,3 +1,8 @@
+## [1.1.2] - 2026-11-28
+
+### Removed
+- `client.autotrading` — the `reinvest` field is gone, from the frame a write carries as from `Strategy`: a strategy engages at most its `capital`, and what a sale brings stays on the EUR account of the bot. To put a gain to work, raise `capital` or create another strategy. A literal that still carries it is refused at compile time, the field having left `StrategyInput`; passed any other way it stays out of the request
+
 ## [1.1.1] - 2026-11-28
 
 ### Changed
