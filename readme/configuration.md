@@ -1,6 +1,6 @@
 # Configuration
 
-A `BitgenClient` is built once per API key and reused: it holds the credentials, the target environment and the request timeout. Every resource hangs off it (`client.customer`, `client.bank`, `client.custody`…).
+A `BitgenClient` is built once per set of credentials and reused: it holds those credentials, the target environment and the request timeout. Every resource hangs off it (`client.customer`, `client.bank`, `client.custody`…).
 
 ```ts
 import { BitgenClient, Env } from '@bitgen/sdk'
@@ -15,12 +15,61 @@ const client = new BitgenClient({
 
 ## Credentials
 
-| Option | Description |
-|---|---|
-| `scope` | uuid of the organization that owns the key. Sent as the `BITGEN-Scope` header. It is also the organization the SDK uses wherever the API expects yours (webhooks, API keys, the organization of a new customer). |
-| `apiKey` | The raw key, shown once when it is created by an administrator of the organization, in the BITGEN interface — never through the API. Sent as the `Api-key` header. |
+`scope` is always given: the uuid of your organization. It travels as the `BITGEN-Scope` header, and it is the organization the SDK uses wherever the API expects yours (webhooks, API keys, the organization of a new customer). With a key, the API checks it is the organization that owns the key and refuses the call otherwise; with a session, it says which of the organizations the user collaborates in the call is made in. To work in another one, `client.useScope()` ([Scope](#scope)).
+
+What authenticates the calls comes in **exactly one** of three ways:
+
+| Way | Options | For |
+|---|---|---|
+| API key | `apiKey` | A server-to-server integration. The raw key, shown once when an administrator of the organization creates it — in the BITGEN interface, or with `client.apikeys.create()` and a session ([API keys](resource/apikeys.md#create)). Travels as the `Api-key` header. |
+| User | `login`, `password`, `remember` | An interface of your own, where each person acts under their own account: the SDK signs in and the calls carry the rights of that user ([Session](#session)). |
+| Session already open | `token` | A session opened earlier — by this SDK or elsewhere — whose token you kept ([Session already open](#session-already-open)). |
+
+Giving none of them, or two, throws a `TypeError` from the constructor ([Validation](#validation)).
 
 A missing key, an unknown, revoked or expired key, or a `scope` that is not the key's organization, is refused with a `401` ([Common errors](errors.md#common-errors)).
+
+## Session
+
+With `login` and `password`, the SDK signs in on the first call, carries the token of the session on every request as `Authorization: Bearer`, and signs in again when the session has run out. A session lasts an hour, or a week with `remember: true`.
+
+```ts
+import { BitgenClient } from '@bitgen/sdk'
+
+const client = new BitgenClient({
+  scope: 'YOUR_ORGANIZATION_SCOPE',
+  login: 'user@example.com',
+  password: 'THEIR_PASSWORD',
+  remember: true,          // a week instead of an hour, default false
+})
+
+const session = await client.auth.login()   // optional: the first call signs in too
+```
+
+The rights of the calls are then those the user holds, not those of a key, and the `scope` is read for what it says — a key only has to match its own organization. The routes that aim at a customer — their EUR account, their wallets, their account — therefore require that customer to belong to the organization of the `scope`: `403 forbidden_role` otherwise, `404 unknown_user` on the account routes. Listing the customers answers what is attached to the user: the customers of every organization they collaborate in. An account carrying a second factor needs its code before anything else goes through, and the whole of it — the session, its token, the sign-out — is `client.auth` ([Sign in](resource/auth.md)).
+
+`login` and `password` travel in a body, never in a header or a URL: any non-empty string goes, accents included.
+
+## Session already open
+
+`token` is a session token already obtained — from `client.auth.session()` of another client, or from a sign-in made elsewhere. The SDK sends it as is and never signs in: when the API refuses it, the call fails with `401 token_missmatch` ([Sign in › Errors](resource/auth.md#errors)), as the SDK has no password to open another session with.
+
+```ts
+import { BitgenClient } from '@bitgen/sdk'
+
+const client = new BitgenClient({
+  scope: 'YOUR_ORGANIZATION_SCOPE',
+  token: 'A_SESSION_TOKEN',
+})
+```
+
+## Scope
+
+`client.useScope()` moves the following calls to another organization — the credentials stay as they are. For a user who belongs to several, it is how one client serves them all; for a key, the organization is the key's own and `useScope` only leads to refusals.
+
+```ts
+client.useScope('ANOTHER_ORGANIZATION_SCOPE')
+```
 
 ## Environments
 
@@ -53,11 +102,13 @@ const client = new BitgenClient({
 
 ## Requests
 
-Every request carries the headers `BITGEN-Scope`, `Api-key`, `Content-Type: application/json` and `User-Agent: bitgen-sdk-nodejs/<version>`, where `<version>` is the installed version of the SDK. Redirects are never followed.
+Every request carries the headers `BITGEN-Scope`, `Content-Type: application/json`, `User-Agent: bitgen-sdk-nodejs/<version>` — where `<version>` is the installed version of the SDK — and the one that authenticates it: `Api-key` with a key, `Authorization: Bearer` with a session. Redirects are never followed.
+
+A call that answers `401` while a session is carried is sent **once more**, with a session opened again — and once only. With a key, or with a `token` the SDK cannot renew, the `401` surfaces as it is. A call that answers `401` was refused at the entry of the route, before anything was done: sending it again cannot repeat an operation.
 
 ## Validation
 
-An invalid configuration throws a `TypeError` from the constructor, before any request is sent: empty `scope` or `apiKey` (or one that is not printable ASCII), `env` that is not one of `Env`, `host` that is not a bare hostname (letters, digits, `.`, `-` and `_` only — no scheme, port, path, credentials or brackets), `port` outside 1–65535, `timeout` that is not a number of seconds between `0` and `2_147_483`. The values of `scope`, `apiKey` and `env` never appear in the message. This is the only synchronous error of the SDK: everything else rejects a promise ([Rejected promises](errors.md#rejected-promises)).
+An invalid configuration throws a `TypeError` from the constructor, before any request is sent: no credentials or more than one way of them, empty `scope`, `apiKey` or `token` (or one that is not printable ASCII), empty `login` or `password`, `env` that is not one of `Env`, `host` that is not a bare hostname (letters, digits, `.`, `-` and `_` only — no scheme, port, path, credentials or brackets), `port` outside 1–65535, `timeout` that is not a number of seconds between `0` and `2_147_483`. The values of `scope`, `apiKey`, `token` and `env` never appear in the message. `client.useScope()` and `client.auth.session()` throw the same way, being synchronous themselves; everything else rejects a promise ([Rejected promises](errors.md#rejected-promises)).
 
 ## Options
 
@@ -66,7 +117,11 @@ An invalid configuration throws a `TypeError` from the constructor, before any r
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `scope` | `string` | — | Organization uuid |
-| `apiKey` | `string` | — | API key |
+| `apiKey` | `string` | — | API key — exclusive with `login` / `password` and with `token` |
+| `login` | `string` | — | Email of the user to sign in as, with `password` |
+| `password` | `string` | — | Their password |
+| `token` | `string` | — | Token of a session already open |
+| `remember` | `boolean` | `false` | With `login` / `password`: a session of a week instead of an hour |
 | `env` | `BitgenEnv` | `Env.PRODUCTION` | Target environment — an `Env` constant |
 | `host` | `string` | — | Custom hostname, used instead of `env` |
 | `port` | `number` | `80` | Port, with `host` |

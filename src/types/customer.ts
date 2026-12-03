@@ -1,12 +1,36 @@
 export type { Locale, CustomerState, IdentityState, IdentityMode, OrganizationCategory } from '../constants.js'
 import type { Locale, CustomerState, IdentityState, IdentityMode, OrganizationCategory } from '../constants.js'
 
+/** A decision on a step, by the compliance of the organization or by the automatic check of the provider */
+export interface IdentityReview {
+  /** `validate`, `reject`, or `request`: the document is asked for again */
+  action: string
+  /** Why — always given for `reject` and `request` */
+  reason: string | null
+  /** Epoch seconds */
+  at: number
+  /** The uuid of the person who decided, or the name of the identity provider for an automatic check */
+  by: string
+}
+
+/** One step of an identity file */
+export interface IdentityStep {
+  /** `CREATED`, `IN_PROGRESS` (asked for again), `PENDING` (sent, awaiting a decision), `VALIDATED` or `REJECTED` */
+  status: string
+  /** Epoch seconds */
+  submittedAt: number | null
+  /** Step `identity` only: `passport` or `id` — `IdentityDocumentType` */
+  selected?: string | null
+  /** The decisions taken on the step, oldest first — absent until the first one */
+  history?: IdentityReview[]
+}
+
 interface IdentityBase {
   uuid: string
   state: IdentityState
   /** Steps: KYC `info`, `selfie`, `identity`, `residency` — KYB `info`, `kbis`, `status`, `domiciliation`, `rbe` */
   data: {
-    steps: Record<string, { status: string, submittedAt: number | null }>
+    steps: Record<string, IdentityStep>
     notifications: boolean
     verificationUrl: string | null
     hosted?: boolean

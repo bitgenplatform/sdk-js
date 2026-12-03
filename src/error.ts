@@ -13,7 +13,8 @@ export class BitgenError extends Error {
   readonly code: string
 
   constructor(status: number, body: BitgenErrorBody, options?: { cause?: unknown }) {
-    const code = body.message.slice(0, MAX_CODE_LENGTH)
+    // cut in characters, as the PHP and Python SDKs cut it, never inside a pair of UTF-16 units
+    const code = Array.from(body.message).slice(0, MAX_CODE_LENGTH).join('')
     super(`[${status}] ${code}`, options)
     this.name = 'BitgenError'
     this.status = status

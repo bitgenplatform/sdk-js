@@ -38,6 +38,14 @@ export function assetFilter(asset: AssetInput | null | undefined): string | unde
   return asset === undefined || asset === null ? undefined : assetId(asset)
 }
 
+/** A value the API receives in a body and that must not be empty (a password, a code of an authenticator…) */
+export function requireText(value: unknown, name: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new TypeError(`${name} must be a non-empty string`)
+  }
+  return value
+}
+
 /** Validate and encode a value used as a path segment (`/asset/{asset}`, `/account/{user}`…) */
 export function pathSegment(value: string, name: string): string {
   if (typeof value !== 'string' || value.trim() === '') {

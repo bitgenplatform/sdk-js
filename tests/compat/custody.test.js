@@ -15,7 +15,11 @@ const WALLET_WITH_HISTORY = { ...WALLET, history: HISTORY }
 const PORTFOLIO = { uuid: 'p', type: 'USER', history: HISTORY }
 const EIGHTEEN_DECIMALS = '0.000000000000000001'
 
+const TOKEN = '0f1e2d3c4b5a69788796a5b4c3d2e1f0'
+const SESSION = { accessToken: TOKEN, sessionStartAt: 1796154520, sessionEndAt: 1796158120, rememberMe: false, data: [] }
+
 const ROUTES = {
+  '/account/login': [202, { uuid: 'user-uuid', session: SESSION }],
   [`/custody/${UUID}`]: (req, res) => {
     const payload = req.method === 'PUT' ? { transaction: 'tx-uuid' } : [WALLET]
     res.writeHead(200, { 'content-type': 'application/json' })
@@ -32,10 +36,12 @@ const ROUTES = {
 
 let api
 let client
+let session
 
 before(async () => {
   api = await startMockApi(ROUTES)
   client = clientFor(api.port).client
+  session = clientFor(api.port, { apiKey: undefined, login: 'jb@bitgen.com', password: 'secret-password' }).client
 })
 
 after(() => api.stop())
@@ -122,3 +128,41 @@ test('custody: the asset of a wallet (an AssetRef) is accepted, its uuid is sent
   await client.custody.withdraw({ uuid: UUID }, { asset: WALLET.asset, amount: '0.05', targetAddress: '0xabc' })
   assert.deepEqual(api.lastBody(), { asset: WALLET.asset.uuid, amount: '0.05', targetAddress: '0xabc' })
 })
+
+test('the wallet actions → PATCH /custody/{user}/{asset} with the action, with a session', async () => {
+  for (const action of ['freeze', 'unfreeze', 'resync', 'dismiss']) {
+    assert.equal(await session.custody[action](UUID, 'ETH'), undefined)
+    assert.equal(api.last().method, 'PATCH')
+    assert.equal(api.last().url, `/custody/${UUID}/ETH`)
+    assert.deepEqual(api.lastBody(), { action })
+    assert.equal(api.last().headers.authorization, `Bearer ${TOKEN}`)
+    await session.custody[action]({ uuid: UUID }, WALLET.asset)
+    assert.equal(api.last().url, `/custody/${UUID}/${WALLET.asset.uuid}`)
+  }
+})
+
+test('the wallet actions need a session, and a bad user or asset is refused before any request', async () => {
+  const before = api.seen.length
+  for (const action of ['freeze', 'unfreeze', 'resync', 'dismiss']) {
+    await assert.rejects(() => client.custody[action](UUID, 'ETH'), { name: 'TypeError', message: `client.custody.${action}() needs a session: give login and password, or a token, in the configuration` })
+  }
+  await assert.rejects(() => session.custody.freeze('', 'ETH'), { name: 'TypeError', message: 'user must be a non-empty uuid or email, or a model with a non-empty uuid' })
+  await assert.rejects(() => session.custody.resync(UUID, ''), { name: 'TypeError', message: 'asset must be a uuid or an ISO code, or a model with a non-empty uuid' })
+  assert.equal(api.seen.length, before)
+})
+
+test('the wallet actions → BitgenError { status, code }', async () => {
+  const cases = [[400, 'invalid_custody_action'], [403, 'not_compliance'], [403, 'org_forbidden'], [404, 'unknown_wallet'], [415, 'custody_treasury_adjust_unsupported'],
+    [422, 'custody_wallet_inflight'], [422, 'custody_resync_below_zero'], [423, 'custody_lock_unavailable']]
+  for (const [status, code] of cases) {
+    const failing = await startMockApi({ '/account/login': [202, { uuid: 'user-uuid', session: SESSION }], [`/custody/${UUID}/ETH`]: error(status, code) })
+    try {
+      const { client: c } = clientFor(failing.port, { apiKey: undefined, login: 'jb@bitgen.com', password: 'secret-password' })
+      await rejectsWith(() => c.custody.freeze(UUID, 'ETH'), status, code)
+      await rejectsWith(() => c.custody.resync(UUID, 'ETH'), status, code)
+    } finally {
+      failing.stop()
+    }
+  }
+})
+

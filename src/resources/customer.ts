@@ -1,6 +1,9 @@
 import type { HttpClient } from '../http.js'
 import type {
   Account,
+  AccountAddressParams,
+  AccountCollaborationsParams,
+  Collaboration,
   CreateCustomerParams,
   Created,
   Customer,
@@ -11,7 +14,10 @@ import type {
 } from '../types/index.js'
 import { pathSegment, resolveUuid } from '../utils.js'
 
-/** `/customer`, `/account` — permissions `customer.write`, `customer.read`, `account.read`, `account.write` */
+/**
+ * `/customer`, `/account` — permissions `customer.write`, `customer.read`, `account.read`, `account.write`.
+ * Freezing an account and writing its address are the compliance's, with a session.
+ */
 export class CustomerResource {
   constructor(private readonly http: HttpClient) {}
 
@@ -42,5 +48,31 @@ export class CustomerResource {
       action: { theme: params.theme, locale: params.locale },
       notifications: params.notifications,
     })
+  }
+
+  /** Freezes an account, by uuid: every session of it ends, and it stays blocked until `unfreeze()`. A session of the compliance */
+  async freeze(user: UserRef): Promise<void> {
+    this.http.requireSession('client.customer.freeze()')
+    await this.http.patch(`/account/freeze/${pathSegment(resolveUuid(user), 'user')}`)
+  }
+
+  /** Makes an account, by uuid, `ENABLED` — whatever its state, frozen or not: only unfreeze an account you froze. A session of the compliance */
+  async unfreeze(user: UserRef): Promise<void> {
+    this.http.requireSession('client.customer.unfreeze()')
+    await this.http.patch(`/account/unfreeze/${pathSegment(resolveUuid(user), 'user')}`)
+  }
+
+  /** The postal address of an account, in the three forms of `client.account.address()` — a session of the compliance */
+  async address(user: UserRef, params: AccountAddressParams): Promise<void> {
+    this.http.requireSession('client.customer.address()')
+    await this.http.put(`/account/address/${pathSegment(resolveUuid(user), 'user')}`, { ...params })
+  }
+
+  /**
+   * The links of an account, active ones — revoked ones with `includeRevoked`. Only the links to the organizations
+   * the caller may read the people of are answered. Not paginated
+   */
+  async collaborations(user: UserRef, params: AccountCollaborationsParams = {}): Promise<Page<Collaboration>> {
+    return await this.http.get(`/account/${pathSegment(resolveUuid(user), 'user')}/collaborations`, { ...params })
   }
 }

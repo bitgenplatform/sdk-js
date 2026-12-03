@@ -12,6 +12,51 @@ const cjs = createRequire(import.meta.url)('../../dist/cjs/index.js')
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
 
 const hanging = []
+const SECRET_AT_THE_CUT = 'a-long-api-key-cut-at-200'
+const u = (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`
+const json = (text) => JSON.stringify(text).slice(1, -1)
+/** How encoders write a text inside a JSON string: as JS does, slashes escaped, then non-ASCII, `<>'&"`, upper-case hex, twice */
+const ENCODERS = {
+  json,
+  slashes: (text) => json(text).replace(/\//g, '\\/'),
+  php: (text) => json(text).replace(/\//g, '\\/').replace(/[\u0080-\uffff]/g, u),
+  symfony: (text) => json(text).replace(/\//g, '\\/').replace(/[\u0080-\uffff]/g, u).replace(/\\"/g, '\\u0022').replace(/[<>'&]/g, u),
+  upper: (text) => json(text).replace(/[\u0080-\uffff]/g, (c) => u(c).toUpperCase().replace('\\U', '\\u')),
+  twice: (text) => json(ENCODERS.php(text)),
+  eight: (text) => Array.from({ length: 7 }).reduce((encoded) => json(encoded), ENCODERS.php(text)),
+}
+const KEY = Array.from({ length: 1000 }, (_, i) => 'Zq7Xw2Lp0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'[(i * 7) % 62]).join('')
+const LONG = KEY.repeat(5)
+const PASTED = KEY.repeat(4).slice(0, 3900)
+const QUOTED = `tok_Zq7Xw2Lp${'"'.repeat(700)}`
+const encodedTimes = (text, times) => Array.from({ length: times }).reduce((encoded) => JSON.stringify(encoded), text)
+/** Bodies at the edge of the window read for a code, and the secrets they echo */
+const EDGES = {
+  '/edge-cut': [' '.repeat(65536 + 12000 - 400) + KEY + ' tail', [KEY]],
+  '/edge-cut-x': ' '.repeat(65536 + 12000 - 400) + 'x'.repeat(198) + KEY + ' tail',
+  '/edge-pasted': KEY.repeat(100),
+  '/edge-v4': JSON.stringify({ error: true, message: KEY.repeat(100) }),
+  '/edge-short': ' '.repeat(65304) + encodedTimes('Hunter2!', 6),
+  '/edge-seven': encodedTimes(QUOTED, 7),
+  '/edge-seven-v4': JSON.stringify({ error: true, message: encodedTimes(QUOTED, 6) }),
+  '/edge-long': ' '.repeat(70000) + LONG + ' tail',
+  '/edge-accents': ' '.repeat(70000) + Array.from({ length: 6 }).reduce((encoded) => json(encoded), ENCODERS.php('é'.repeat(100))) + ' tail',
+  '/edge-emoji': PASTED + '😀'.repeat(150) + 'b'.repeat(10000),
+  '/edge-spaces': ' '.repeat(2_000_000) + '\\x',
+  '/edge-same': 'a'.repeat(8_000_000),
+  '/edge-beyond': `${'a'.repeat(2_000_000)} end`,
+  '/edge-margin': `${'a'.repeat(262150)} Hunter2Hunter2 ${'x'.repeat(1000)}`,
+}
+/** An echo as long as a secret can be written: escaped 7 times, then once more with `"` as `"`, as Symfony does */
+const hexQuot = (text) => [...text].map((char) => (char === '"' ? '\\u0022' : json(char))).join('')
+const longestEcho = (secret, first) => hexQuot(Array.from({ length: 6 }).reduce((encoded) => json(encoded), first(secret)))
+/** The echo starts one unit before the end of the part of the first window kept: it ends in the margin */
+const STRADDLING = [
+  ['abcdefghij' + '"'.repeat(16), json],
+  ['ab' + 'é'.repeat(30) + '"', (text) => ENCODERS.php(text)],
+].map(([secret, first]) => [secret, `${' '.repeat(3896)}${'x'.repeat(199)}${longestEcho(secret, first)}${'z'.repeat(20000)}`])
+const PASSWORD = 'mot"de\\passe-é😀/42<\'&>fin'
+const PEM = '-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC/+abcdEFGHijklMNOPqrstUVWXyz0123456789/+ABCD\nZm9vYmFyYmF6cXV4LyszNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIz/+Q2Nzg5\n-----END PRIVATE KEY-----'
 const ROUTES = {
   '/ok': [200, { count: 1, items: [{ iso: 'BTC' }] }],
   '/created': [201, { uuid: 'abc' }],
@@ -27,6 +72,37 @@ const ROUTES = {
   '/hang': (req, res) => { hanging.push(res) },
   '/hang-body': (req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.write('{"count":'); hanging.push(res) },
   '/reset': (req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.write('{"count":'); res.destroy() },
+  '/err-broken': (req, res) => {
+    // the API can answer an error, then a second JSON and a page: the code of the first one is the one that counts
+    res.writeHead(423, { 'content-type': 'application/json' })
+    res.end('{"error":true,"message":"identity_not_renewable","code":423}{"error":true,"message":"EntityManager is closed"}<html>500</html>')
+  },
+  // pages that echo the secret of the request as an encoder writes it
+  ...Object.fromEntries(Object.entries(ENCODERS).map(([name, encode]) => [`/err-echo-${name}`, (req, res, raw) => {
+    res.writeHead(400, { 'content-type': 'text/html' })
+    res.end(`refused ${encode(JSON.parse(raw).secret)} end`)
+  }])),
+  '/err-reason': (req, res) => { res.writeHead(502, 'Bad sk_live_0123456789abcdef'); res.end() },
+  '/err-huge': (req, res) => { res.writeHead(502, { 'content-type': 'text/html' }); res.end('<p>C:\\Users\\x</p>'.repeat(250000)) },
+  '/err-repeated': (req, res) => { res.writeHead(400); res.end(`${'Hunter2Hunter2'.repeat(6000)} end`) },
+  '/err-lead': (req, res) => { res.writeHead(400); res.end(`${' '.repeat(70000)}Hunter2Hunter2 end`) },
+  '/err-nbsp': (req, res) => { res.writeHead(400); res.end('\u00a0abc\u00a0') },
+  '/nbsp-ok': (req, res) => { res.writeHead(200); res.end('\u00a0') },
+  '/err-emoji': (req, res) => { res.writeHead(400); res.end('😀'.repeat(250)) },
+  ...Object.fromEntries(Object.entries(EDGES).map(([path, body]) => [path, (req, res) => { res.writeHead(400); res.end(Array.isArray(body) ? body[0] : body) }])),
+  ...Object.fromEntries(STRADDLING.map(([, body], index) => [`/edge-straddle-${index}`, (req, res) => { res.writeHead(400); res.end(body) }])),
+  '/err-spaced-message': (req, res) => { res.writeHead(400); res.end(JSON.stringify({ error: true, message: `${' '.repeat(300)}x` })) },
+  '/err-newline-message': (req, res) => { res.writeHead(400); res.end(JSON.stringify({ error: true, message: `${'\n'.repeat(30)}invalid_amount` })) },
+  '/err-blank-secret': (req, res) => { res.writeHead(400); res.end(JSON.stringify({ error: true, message: `${'\t'.repeat(1100)}x` })) },
+  '/err-huge-message': (req, res) => { res.writeHead(400); res.end(`{"error":true,"message":"${'a'.repeat(12_000_000)}"} trailing`) },
+  '/err-camel': (req, res) => { res.writeHead(400); res.end('{"error":true,"message":"required_index_missing::oldPassword","code":400}<br/>Warning') },
+  '/err-bom': (req, res) => { res.writeHead(416); res.end('\uFEFF{"error":true,"message":"invalid_amount","code":416}') },
+  '/err-quoted': (req, res) => { res.writeHead(400); res.end('{"error":true,"message":"say \\"hi\\"","code":400}junk') },
+  '/err-not-v4': (req, res) => { res.writeHead(400); res.end('{"message":"foo"}') },
+  '/err-bad-escape': (req, res) => { res.writeHead(400); res.end('{"error":true,"message":"bad\\x","code":400}<br/>') },
+  '/err-no-message': (req, res) => { res.writeHead(400); res.end('{"error":true,"message":"","code":400}') },
+  '/err-raw': (req, res, raw) => { res.writeHead(400, { 'content-type': 'text/plain' }); res.end(`refused ${JSON.parse(raw).password}`) },
+  '/err-cut': (req, res) => { res.writeHead(500, { 'content-type': 'text/plain' }); res.end(`${'x'.repeat(190)}${SECRET_AT_THE_CUT}`) },
 }
 
 let api
@@ -251,6 +327,131 @@ test('the API key never appears in an error', async () => {
     assert.ok(!dump.includes('secret'))
     return true
   })
+})
+
+test('a body broken after a v4 error answers the code of that error', async () => {
+  await rejectsWith(() => http.get('/err-broken'), 423, 'identity_not_renewable')
+})
+
+test('a secret echoed as sent is redacted whole', async () => {
+  const password = "motdepaésse-hors-du-secret/42<'&>suite-du-secret"
+  await rejectsWith(() => http.post('/err-raw', { password }, [password]), 400, 'refused [redacted]')
+})
+
+test('a secret is redacted before the raw text is cut, never half shown', async () => {
+  const { http: keyed } = clientFor(api.port, { apiKey: SECRET_AT_THE_CUT })
+  await rejectsWith(() => keyed.get('/err-cut'), 500, `${'x'.repeat(190)}[redacted]`)
+})
+
+test('a secret echoed escaped, whatever the encoder and however many times, is redacted whole', async () => {
+  for (const [encoder, encode] of Object.entries(ENCODERS)) {
+    for (const secret of [PEM, PASSWORD, 'a-secret-that-ends-escaped/é"']) {
+      assert.notEqual(encode(secret), secret)
+      await rejectsWith(() => http.post(`/err-echo-${encoder}`, { secret }, [secret]), 400, 'refused [redacted] end')
+    }
+  }
+})
+
+test('overlapping secrets, a secret that overlaps itself and a secret ending with spaces are redacted whole', async () => {
+  await rejectsWith(() => http.post('/err-raw', { password: 'AAAAbbbbCCCCddddEEEE' }, ['AAAAbbbbCCCC', 'CCCCddddEEEE']), 400, 'refused [redacted]')
+  await rejectsWith(() => http.post('/err-raw', { password: 'abcabcabcabcabcabc' }, ['abcabcabcabc']), 400, 'refused [redacted]')
+  await rejectsWith(() => http.post('/err-raw', { password: 'x Tr0ub4dor&3   after' }, ['Tr0ub4dor&3  ']), 400, 'refused x [redacted] after')
+})
+
+test('redacting stays linear: a long run of backslashes, a long secret', async () => {
+  const started = Date.now()
+  await rejectsWith(() => http.post('/err-raw', { password: `Old${'\\'.repeat(40000)}` }, ['Old\\"Passw0rd!', '\\\\abcdefgh']), 400, `refused Old${'\\'.repeat(40000)}`.slice(0, 200))
+  const secret = `${'é/'.repeat(3000)}${'a'.repeat(200000)}`
+  await rejectsWith(() => http.post('/err-raw', { password: `x${secret}` }, [secret]), 400, 'refused x[redacted]')
+  assert.ok(Date.now() - started < 5000, `${Date.now() - started} ms`)
+})
+
+test('a secret at the edge of the window read is redacted whole — cut, pasted, in a v4 message, escaped 6 and 7 times', async () => {
+  const secrets = [KEY, QUOTED, 'Hunter2!']
+  await rejectsWith(() => http.post('/edge-cut', {}, secrets), 400, '[redacted] tail')
+  await rejectsWith(() => http.post('/edge-cut-x', {}, secrets), 400, `${'x'.repeat(198)}[redacted] tail`.slice(0, 200))
+  await rejectsWith(() => http.post('/edge-pasted', {}, secrets), 400, '[redacted]')
+  await rejectsWith(() => http.post('/edge-v4', {}, secrets), 400, '[redacted]')
+  await rejectsWith(() => http.post('/edge-long', {}, [LONG]), 400, '[redacted] tail')
+  await rejectsWith(() => http.post('/edge-emoji', {}, [PASTED]), 400, `[redacted]${'😀'.repeat(150)}${'b'.repeat(40)}`)
+  await assert.rejects(() => http.post('/edge-accents', {}, ['é'.repeat(100)]), (err) => {
+    assert.ok(err.code.includes('[redacted]') && !err.code.includes('u00e9'), err.code)
+    return true
+  })
+  for (const path of ['/edge-short', '/edge-seven', '/edge-seven-v4']) {
+    await assert.rejects(() => http.post(path, {}, secrets), (err) => {
+      assert.ok(err.code.includes('[redacted]') && !err.code.includes('Hunter2!') && !err.code.includes('tok_Zq7Xw2Lp'), `${path}: ${err.code}`)
+      return true
+    })
+  }
+})
+
+test('an echo that starts just before the margin of the window and ends in it is redacted whole', async () => {
+  for (const [index, [secret]] of STRADDLING.entries()) {
+    await rejectsWith(() => http.post(`/edge-straddle-${index}`, {}, [secret]), 400, `${'x'.repeat(199)}[`)
+  }
+})
+
+test('a broken v4 error with a message of millions of characters is read without overflowing', async () => {
+  await rejectsWith(() => http.get('/err-huge-message'), 400, 'a'.repeat(200))
+  // the code of a v4 error is not trimmed: its spaces stay, as the API wrote them
+  await rejectsWith(() => http.get('/err-spaced-message'), 400, ' '.repeat(200))
+  // a secret made of blanks only, in the blanks that lead
+  await rejectsWith(() => http.post('/err-blank-secret', {}, ['\t'.repeat(8)]), 400, '[redacted]x')
+  await rejectsWith(() => http.get('/err-newline-message'), 400, `${'\n'.repeat(30)}invalid_amount`)
+})
+
+test('a body of megabytes is read for its code in a bounded window, quickly', async () => {
+  const started = Date.now()
+  await rejectsWith(() => http.post('/edge-spaces', {}, ['Hunter2Hunter2']), 400, '\\x')
+  await rejectsWith(() => http.post('/edge-same', {}, ['aaaaaaaa']), 400, '[redacted]')
+  // what lies past the widest window is not read: the code is what was read, redacted
+  await rejectsWith(() => http.post('/edge-beyond', {}, ['aaaaaaaa']), 400, '[redacted]')
+  await rejectsWith(() => http.post('/edge-margin', {}, ['aaaaaaaa', 'Hunter2Hunter2', 'z'.repeat(100)]), 400, '[redacted]')
+  assert.ok(Date.now() - started < 3000, `${Date.now() - started} ms`)
+})
+
+test('the reason phrase of a status is redacted too', async () => {
+  const { http: keyed } = clientFor(api.port, { apiKey: 'sk_live_0123456789abcdef' })
+  await rejectsWith(() => keyed.get('/err-reason'), 502, 'Bad [redacted]')
+})
+
+test('a page of several megabytes full of backslashes is read in its head only, quickly', async () => {
+  const started = Date.now()
+  await rejectsWith(() => http.post('/err-huge', {}, ['C:\\Users\\secret']), 502, '<p>C:\\Users\\x</p>'.repeat(20).slice(0, 200))
+  assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`)
+})
+
+test('a body that the redaction shortens is read further, never cut inside a secret', async () => {
+  await rejectsWith(() => http.post('/err-repeated', {}, ['Hunter2Hunter2']), 400, '[redacted] end')
+  await rejectsWith(() => http.post('/err-lead', {}, ['Hunter2Hunter2']), 400, '[redacted] end')
+})
+
+test('only the spaces of JSON are trimmed — as in the PHP and Python SDKs', async () => {
+  await rejectsWith(() => http.get('/err-nbsp'), 400, '\u00a0abc\u00a0')
+  await rejectsWith(() => http.get('/nbsp-ok'), 200, '\u00a0')
+})
+
+test('a code is cut at 200 characters, not inside a pair of UTF-16 units', async () => {
+  await rejectsWith(() => http.get('/err-emoji'), 400, '😀'.repeat(200))
+})
+
+test('a secret shorter than 8 characters — counted as characters, not as UTF-16 units — is left alone', async () => {
+  await rejectsWith(() => http.post('/err-raw', { password: '😀😀😀😀' }, ['😀😀😀😀']), 400, 'refused 😀😀😀😀')
+})
+
+test('a secret that holds another one is redacted whole', async () => {
+  const { http: keyed } = clientFor(api.port, { apiKey: 'Hunter2Hunter2' })
+  await rejectsWith(() => keyed.post('/err-raw', { password: 'Hunter2Hunter2-Secret-Suffix' }, ['Hunter2Hunter2-Secret-Suffix']), 400, 'refused [redacted]')
+})
+
+test('the code of a v4 error is read whatever its letters, behind a byte order mark; anything else stays raw text', async () => {
+  await rejectsWith(() => http.get('/err-camel'), 400, 'required_index_missing::oldPassword')
+  await rejectsWith(() => http.get('/err-bom'), 416, 'invalid_amount')
+  await rejectsWith(() => http.get('/err-not-v4'), 400, '{"message":"foo"}')
+  await rejectsWith(() => http.get('/err-quoted'), 400, 'say "hi"')
+  await rejectsWith(() => http.get('/err-bad-escape'), 400, '{"error":true,"message":"bad\\x","code":400}<br/>')
+  await rejectsWith(() => http.get('/err-no-message'), 400, '{"error":true,"message":"","code":400}')
 })
 
 test('BitgenError serializes with JSON.stringify', () => {

@@ -21,6 +21,37 @@ export const Asset = Object.freeze({
 
 // ─── Enumerated values (mirror of the API's; value and type share the name, like `Env` and `Asset`) ─────
 
+/** States of a compliance alert — `Alert.state`; `OPEN`, `DECLARATED` and `CONFIRMED` are active and block the customer */
+export const AlertState = Object.freeze({
+  OPEN: 'OPEN',
+  RESOLVED: 'RESOLVED',
+  DISMISSED: 'DISMISSED',
+  DECLARATED: 'DECLARATED',
+  CONFIRMED: 'CONFIRMED',
+} as const)
+/** The values of `AlertState` */
+export type AlertState = (typeof AlertState)[keyof typeof AlertState]
+
+/** Severities of a compliance alert — `Alert.severity` */
+export const AlertSeverity = Object.freeze({
+  SUCCESS: 'SUCCESS',
+  WARNING: 'WARNING',
+  CRITICAL: 'CRITICAL',
+} as const)
+/** The values of `AlertSeverity` */
+export type AlertSeverity = (typeof AlertSeverity)[keyof typeof AlertSeverity]
+
+/** Types of a compliance alert — `Alert.type` */
+export const AlertType = Object.freeze({
+  KYT: 'KYT',
+  KYC_EXPIRE: 'KYC_EXPIRE',
+  SUSPICIOUS_ACTIVITY: 'SUSPICIOUS_ACTIVITY',
+  AML: 'AML',
+  SANCTIONS: 'SANCTIONS',
+} as const)
+/** The values of `AlertType` */
+export type AlertType = (typeof AlertType)[keyof typeof AlertType]
+
 /** States of an API key — `Apikey.state`; `client.apikeys.list` leaves the `REVOKED` ones out unless `includeRevoked` */
 export const ApikeyState = Object.freeze({
   ENABLED: 'ENABLED',
@@ -28,6 +59,15 @@ export const ApikeyState = Object.freeze({
 } as const)
 /** The values of `ApikeyState` */
 export type ApikeyState = (typeof ApikeyState)[keyof typeof ApikeyState]
+
+/** How long a new key is valid — `client.apikeys.create()` */
+export const ApikeyDuration = Object.freeze({
+  ONE_MONTH: '1month',
+  THREE_MONTHS: '3month',
+  ONE_YEAR: '1year',
+} as const)
+/** The values of `ApikeyDuration` */
+export type ApikeyDuration = (typeof ApikeyDuration)[keyof typeof ApikeyDuration]
 
 /** States of an asset — `Asset.state` is a string, compare it with `AssetState.AVAILABLE` */
 export const AssetState = Object.freeze({
@@ -38,6 +78,29 @@ export const AssetState = Object.freeze({
 } as const)
 /** The values of `AssetState` */
 export type AssetState = (typeof AssetState)[keyof typeof AssetState]
+
+/** How the end of an extension was asked — `ScheduledEnding.ending`, `Application.ending` */
+export const ApplicationEnding = Object.freeze({
+  /** A pause: the extension stops, and can be taken up again */
+  SUSPEND: 'SUSPEND',
+  /** A cancellation */
+  CANCEL: 'CANCEL',
+} as const)
+/** The values of `ApplicationEnding` */
+export type ApplicationEnding = (typeof ApplicationEnding)[keyof typeof ApplicationEnding]
+
+/** States of an extension installed by an organization — `Application.state` */
+export const ApplicationState = Object.freeze({
+  ENABLED: 'ENABLED',
+  /** Requested, awaiting the payment of its invoice and BITGEN's validation */
+  PENDING: 'PENDING',
+  /** Paused, by the organization or at the end of an unpaid period */
+  SUSPENDED: 'SUSPENDED',
+  /** Stopped by BITGEN: only BITGEN lifts it */
+  LOCKED: 'LOCKED',
+} as const)
+/** The values of `ApplicationState` */
+export type ApplicationState = (typeof ApplicationState)[keyof typeof ApplicationState]
 
 /** Filter of the EUR operations (`client.bank.operations`) — `ALL` (default), or one kind */
 export const BankDirection = Object.freeze({
@@ -68,7 +131,65 @@ export const BotState = Object.freeze({
 /** The values of `BotState` */
 export type BotState = (typeof BotState)[keyof typeof BotState]
 
+/** The activity of a business — `activity` of the KYB questionnaire; `NONE` when none of the others applies */
+export const BusinessActivity = Object.freeze({
+  NONE: 'none',
+  LAWYERS: 'lawyers',
+  REAL_ESTATE: 'real_estate',
+  CONSTRUCTION_PUBLIC_WORKS: 'construction_public_works',
+  CHARM_INDUSTRY: 'charm_industry',
+  DEFENSE_INDUSTRY: 'defense_industry',
+  LUXURY_INDUSTRY: 'luxury_industry',
+  DIAMOND_DEALER_PRECIOUS_METALS: 'diamond_dealer_precious_metals',
+  GAMBLING: 'gambling',
+  JEWELRY: 'jewelry',
+  ART_MARKET_ANTIQUE_DEALER: 'art_market_antique_dealer',
+  ENERGY: 'energy',
+  OFFSHORE_SERVICE: 'offshore_service',
+  HOTELS_RESTAURANTS: 'hotels_restaurants',
+  TOBACCO: 'tobacco',
+  CHEMICAL_INDUSTRY: 'chemical_industry',
+  WEAPONS_DEFENSE_SECTOR: 'weapons_defense_sector',
+  SHELL_BANK: 'shell_bank',
+  NUCLEAR_MATERIAL_AND_ATOMIC_ENRICHMENT: 'nuclear_material_and_atomic_enrichment',
+  ANONYMOUS_PAYMENT_METHODS: 'anonymous_payment_methods',
+  MINING_OR_EXTRACTIVE_INDUSTRIES: 'mining_or_extractive_industries',
+  RELIGIOUS_OR_POLITICAL_ACTIVITIES: 'religious_or_political_activities',
+  EMBASSIES_CONSULATES: 'embassies_consulates',
+  DOMICILIATION_SERVICES: 'domiciliation_services',
+  NGOS_AND_ASSOCIATIONS: 'ngos_and_associations',
+} as const)
+/** The values of `BusinessActivity` */
+export type BusinessActivity = (typeof BusinessActivity)[keyof typeof BusinessActivity]
+
 /** States of a connector — `Core.state`; also the `state` filter of `client.core.list` */
+/**
+ * Roles a collaboration carries, by growing weight. `USER` is the plain customer; `ADMIN` is the highest a
+ * collaborator may hand out. `OWNER` is read, not written: ownership moves with the organization itself.
+ */
+export const CollaborationRole = Object.freeze({
+  USER: 'ROLE_USER',
+  EMPLOYEE: 'ROLE_EMPLOYEE',
+  APP: 'ROLE_APP',
+  DEV: 'ROLE_DEV',
+  RESPONSIBLE: 'ROLE_RESPONSIBLE',
+  COMPLIANCE: 'ROLE_COMPLIANCE',
+  COMPLIANCE_ADMIN: 'ROLE_COMPLIANCE_ADMIN',
+  ADMIN: 'ROLE_ADMIN',
+  OWNER: 'ROLE_OWNER',
+} as const)
+/** The values of `CollaborationRole` */
+export type CollaborationRole = (typeof CollaborationRole)[keyof typeof CollaborationRole]
+
+/** States of a collaboration — `WAIT` is an invitation awaiting an answer */
+export const CollaborationState = Object.freeze({
+  ENABLED: 'ENABLED',
+  WAIT: 'WAIT',
+  REVOKED: 'REVOKED',
+} as const)
+/** The values of `CollaborationState` */
+export type CollaborationState = (typeof CollaborationState)[keyof typeof CollaborationState]
+
 export const CoreState = Object.freeze({
   ENABLED: 'ENABLED',
   DISABLED: 'DISABLED',
@@ -94,6 +215,33 @@ export const CoreType = Object.freeze({
 /** The values of `CoreType` */
 export type CoreType = (typeof CoreType)[keyof typeof CoreType]
 
+/** The experience of a person with crypto-assets — `experience` of the KYC questionnaire */
+export const CryptoExperience = Object.freeze({
+  NEVER: 'never',
+  LESS_THAN_1_YEAR: 'less_than_1_year',
+  FROM_1_TO_3_YEARS: 'from_1_to_3_years',
+  OVER_3_YEARS: 'over_3_years',
+} as const)
+/** The values of `CryptoExperience` */
+export type CryptoExperience = (typeof CryptoExperience)[keyof typeof CryptoExperience]
+
+/**
+ * The emails BITGEN sends to the customers of an organization, one by one — the keys of
+ * `OrganizationConfigGlobal.users_notifications`. Only `true` sends the email: a key left out, `false` or `null` does not.
+ */
+export const CustomerNotification = Object.freeze({
+  IDENTITY_VALIDATED: 'identity_validated',
+  IDENTITY_STEP_REJECTED: 'identity_step_rejected',
+  IDENTITY_STEP_REQUESTED: 'identity_step_requested',
+  IDENTITY_RENEWED: 'identity_renewed',
+  IDENTITY_EXPIRING: 'identity_expiring',
+  BANK_CREDITED: 'bank_credited',
+  CUSTODY_RECEIVED: 'custody_received',
+  TRADING_SELL_CREDITED: 'trading_sell_credited',
+} as const)
+/** The values of `CustomerNotification` */
+export type CustomerNotification = (typeof CustomerNotification)[keyof typeof CustomerNotification]
+
 /** States of a customer — `Customer.state`, compare it with `CustomerState.ENABLED` */
 export const CustomerState = Object.freeze({
   CREATED: 'CREATED',
@@ -103,6 +251,26 @@ export const CustomerState = Object.freeze({
 } as const)
 /** The values of `CustomerState` */
 export type CustomerState = (typeof CustomerState)[keyof typeof CustomerState]
+
+/** What a line of the latest operations of a dashboard records — `DashboardOperation.action` */
+export const DashboardAction = Object.freeze({
+  /** A deposit, EUR or crypto */
+  DEPOSIT: 'deposit',
+  /** A withdrawal, EUR or crypto */
+  WITHDRAWAL: 'withdrawal',
+  /** Crypto put into staking */
+  STAKE: 'stake',
+  /** Crypto taken out of staking */
+  UNSTAKE: 'unstake',
+  /** A purchase */
+  BUY: 'buy',
+  /** A sale */
+  SELL: 'sell',
+  /** Staking revenues claimed */
+  CLAIM: 'claim',
+} as const)
+/** The values of `DashboardAction` */
+export type DashboardAction = (typeof DashboardAction)[keyof typeof DashboardAction]
 
 /** Categories of an extension — `BotExtension.category` */
 export const ExtensionCategory = Object.freeze({
@@ -121,6 +289,50 @@ export const ExtensionState = Object.freeze({
 /** The values of `ExtensionState` */
 export type ExtensionState = (typeof ExtensionState)[keyof typeof ExtensionState]
 
+/** The roles of a member of a hub — `HubMember.roles`; an administrator holds every right in each organization of the hub */
+export const HubRole = Object.freeze({
+  ADMIN: 'ROLE_HUB_ADMIN',
+  OWNER: 'ROLE_HUB_OWNER',
+} as const)
+/** The values of `HubRole` */
+export type HubRole = (typeof HubRole)[keyof typeof HubRole]
+
+/** States of a hub — the `state` of the hubs `client.hub` reads; only BITGEN closes a hub */
+export const HubState = Object.freeze({
+  ENABLED: 'ENABLED',
+  CLOSED: 'CLOSED',
+} as const)
+/** The values of `HubState` */
+export type HubState = (typeof HubState)[keyof typeof HubState]
+
+/** The documents of an identity file — what `client.identity.upload()` sends and `client.identity.document()` reads. KYC: `IDENTITY`, `RESIDENCY`; KYB: `KBIS`, `STATUS`, `DOMICILIATION`, `RBE` */
+export const IdentityDocument = Object.freeze({
+  /** A passport, or an identity card recto and verso — `IdentityDocumentType` */
+  IDENTITY: 'identity',
+  /** A proof of address */
+  RESIDENCY: 'residency',
+  /** The registration extract of the business */
+  KBIS: 'kbis',
+  /** The articles of association */
+  STATUS: 'status',
+  /** The proof of the address of the registered office */
+  DOMICILIATION: 'domiciliation',
+  /** The register of beneficial owners */
+  RBE: 'rbe',
+} as const)
+/** The values of `IdentityDocument` */
+export type IdentityDocument = (typeof IdentityDocument)[keyof typeof IdentityDocument]
+
+/** The proof of identity a person gives — `documentType` of the `IDENTITY` document */
+export const IdentityDocumentType = Object.freeze({
+  /** One file: `passport` */
+  PASSPORT: 'passport',
+  /** An identity card, two files: `recto` and `verso` */
+  ID: 'id',
+} as const)
+/** The values of `IdentityDocumentType` */
+export type IdentityDocumentType = (typeof IdentityDocumentType)[keyof typeof IdentityDocumentType]
+
 /** `KYC` (a person) or `KYB` (a business) — `Identity.mode` */
 export const IdentityMode = Object.freeze({
   KYC: 'KYC',
@@ -128,6 +340,16 @@ export const IdentityMode = Object.freeze({
 } as const)
 /** The values of `IdentityMode` */
 export type IdentityMode = (typeof IdentityMode)[keyof typeof IdentityMode]
+
+/** What `client.identity.renew()` did */
+export const IdentityRenewal = Object.freeze({
+  /** The file was emptied and starts again: the person is not verified until it is validated anew */
+  RESET: 'reset',
+  /** A request went to the compliance of the organization, which decides */
+  REQUESTED: 'requested',
+} as const)
+/** The values of `IdentityRenewal` */
+export type IdentityRenewal = (typeof IdentityRenewal)[keyof typeof IdentityRenewal]
 
 /** States of an identity file — `Identity.state` */
 export const IdentityState = Object.freeze({
@@ -144,13 +366,56 @@ export const IdentityState = Object.freeze({
 /** The values of `IdentityState` */
 export type IdentityState = (typeof IdentityState)[keyof typeof IdentityState]
 
+/** The main source of income of a person — `source_income` of the KYC questionnaire */
+export const IncomeSource = Object.freeze({
+  SALARY: 'salary',
+  SELF_EMPLOYED: 'self_employed',
+  RENTAL_INCOME: 'rental_income',
+  INVESTMENTS: 'investments',
+  PENSION: 'pension',
+  INHERITANCE: 'inheritance',
+  SOCIAL_BENEFITS: 'social_benefits',
+  OTHER: 'other',
+} as const)
+/** The values of `IncomeSource` */
+export type IncomeSource = (typeof IncomeSource)[keyof typeof IncomeSource]
+
 /** Language of the BITGEN web application and of the emails — `Locale.FR` (default) or `Locale.EN` */
+/** What one does with an invitation received */
+export const InvitationAction = Object.freeze({
+  ACCEPT: 'accept',
+  DECLINE: 'decline',
+} as const)
+/** The values of `InvitationAction` */
+export type InvitationAction = (typeof InvitationAction)[keyof typeof InvitationAction]
+
+/** States of an invoice — `Invoice.state`: `PENDING` until it is paid; `CANCELLED` by BITGEN */
+export const InvoiceState = Object.freeze({
+  PENDING: 'PENDING',
+  PAID: 'PAID',
+  CANCELLED: 'CANCELLED',
+} as const)
+/** The values of `InvoiceState` */
+export type InvoiceState = (typeof InvoiceState)[keyof typeof InvoiceState]
+
 export const Locale = Object.freeze({
   FR: 'FR',
   EN: 'EN',
 } as const)
 /** The values of `Locale` */
 export type Locale = (typeof Locale)[keyof typeof Locale]
+
+/** The net income bracket of a person — `net_income` of the KYC questionnaire */
+export const NetIncome = Object.freeze({
+  UNDER_15000: 'under_15000',
+  FROM_15000_TO_25000: 'from_15000_to_25000',
+  FROM_25000_TO_40000: 'from_25000_to_40000',
+  FROM_40000_TO_60000: 'from_40000_to_60000',
+  FROM_60000_TO_100000: 'from_60000_to_100000',
+  OVER_100000: 'over_100000',
+} as const)
+/** The values of `NetIncome` */
+export type NetIncome = (typeof NetIncome)[keyof typeof NetIncome]
 
 /** Side of an order — `Order.side` */
 export const OrderSide = Object.freeze({
@@ -184,6 +449,16 @@ export const OrganizationCategory = Object.freeze({
 export type OrganizationCategory = (typeof OrganizationCategory)[keyof typeof OrganizationCategory]
 
 /** Kinds of staking movements — `StakingMovement.kind`; also the `direction` filter of `client.staking.list` / `movements` */
+/** How an organization is set up on the platform — `Organization.mode` */
+export const OrganizationMode = Object.freeze({
+  INDIVIDUAL: 'individual',
+  PREMIUM: 'premium',
+  ENTERPRISE: 'enterprise',
+  ASSOCIATION: 'association',
+} as const)
+/** The values of `OrganizationMode` */
+export type OrganizationMode = (typeof OrganizationMode)[keyof typeof OrganizationMode]
+
 export const StakingMovementKind = Object.freeze({
   STAKE: 'STAKE',
   UNSTAKE: 'UNSTAKE',
@@ -318,6 +593,14 @@ export const SubscriberState = Object.freeze({
 export type SubscriberState = (typeof SubscriberState)[keyof typeof SubscriberState]
 
 /** Filter of `client.trading.list`: only purchases, or only sales — lowercase, as the API expects it */
+/** What `account.tfa()` does: turn the second factor on, or off */
+export const TfaMode = Object.freeze({
+  ENABLED: 'ENABLED',
+  DISABLED: 'DISABLED',
+} as const)
+/** The values of `TfaMode` */
+export type TfaMode = (typeof TfaMode)[keyof typeof TfaMode]
+
 export const TradingDirection = Object.freeze({
   BUY: 'buy',
   SELL: 'sell',

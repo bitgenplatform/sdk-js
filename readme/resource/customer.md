@@ -1,8 +1,8 @@
 # Customers
 
-A customer is an end user of your organization on the BITGEN platform: a person (KYC) or a business (KYB) with a login, an identity file, settings and — once activated and verified — an EUR account, custody wallets, orders and staking positions. `client.customer` creates customers, lists them, and reads or updates an account. It is about the end users of your organization: the **bots** it runs for its own account are left out of `list()`, and are listed by [`client.bot`](bot.md).
+A customer is an end user of your organization on the BITGEN platform: a person (KYC) or a business (KYB) with a login, an identity file, settings and — once activated and verified — an EUR account, custody wallets, orders and staking positions. `client.customer` creates customers, lists them, reads or updates an account and lists its links; with a session, the compliance of your organization freezes an account, unfreezes it and writes its address. It is about the end users of your organization: the **bots** it runs for its own account are left out of `list()`, and are listed by [`client.bot`](bot.md).
 
-Examples use `client`, a configured `BitgenClient` ([Configuration](../configuration.md)). A customer is designated by a `UserRef`: their uuid, or a model carrying it — the `Created` returned by `create`, a `Customer` of `list`, an `Account` of `get` ([User references](../concepts.md#user-references)).
+Examples use `client`, a configured `BitgenClient` ([Configuration](../configuration.md)) — built with a session for `freeze`, `unfreeze` and `address`. A customer is designated by a `UserRef`: their uuid, or a model carrying it — the `Created` returned by `create`, a `Customer` of `list`, an `Account` of `get` ([User references](../concepts.md#user-references)).
 
 ![Activation and identity: from the creation of a customer to the financial resources](../media/activation.svg)
 
@@ -14,8 +14,12 @@ Examples use `client`, a configured `BitgenClient` ([Configuration](../configura
 | `list(params?)` | Lists the customers of your organization | `Page<Customer>` |
 | `get(user)` | Reads one account: identity files, details, settings | `Account` |
 | `update(user, params)` | Updates the settings a key may write: theme, locale, notifications | `void` |
+| `freeze(user)` | Freezes an account — a session of the compliance | `void` |
+| `unfreeze(user)` | Unfreezes it: `ENABLED` again | `void` |
+| `address(user, params)` | Writes the postal address of an account — a session of the compliance | `void` |
+| `collaborations(user, params?)` | The links of an account to organizations | `Page<Collaboration>` |
 
-TypeScript types of this resource, exported by the package: `KycIdentity`, `KybIdentity`, `Identity`, `CustomerAccount`, `CustomerClient`, `CustomerSetup`, `CollaboratorLink`, `ManagerLink`, `CustomerAlert`, `CustomerBusiness`, `Customer`, `AccountAddress`, `Account`, `CreateCustomerParams`, `CustomerListParams`, `UpdateCustomerParams` — the constants `Locale`, `CustomerState`, `IdentityState`, `IdentityMode`, `OrganizationCategory` (also types) — plus the shared `UserRef`, `Created`.
+TypeScript types of this resource, exported by the package: `KycIdentity`, `KybIdentity`, `Identity`, `CustomerAccount`, `CustomerClient`, `CustomerSetup`, `CollaboratorLink`, `ManagerLink`, `CustomerAlert`, `CustomerBusiness`, `Customer`, `AccountAddress`, `Account`, `CreateCustomerParams`, `CustomerListParams`, `UpdateCustomerParams`, `AccountAddressParams`, `AccountCollaborationsParams`, `Collaboration` — the constants `Locale`, `CustomerState`, `IdentityState`, `IdentityMode`, `OrganizationCategory` (also types) — plus the shared `UserRef`, `Created`.
 
 ## Create
 
@@ -67,6 +71,8 @@ When the email already belongs to an active account whose KYC is validated, that
 ```
 client.customer.list(params?: CustomerListParams): Promise<Page<Customer>>
 ```
+
+With an API key, the list answers the customers of the organization of the `scope`. With a session, it answers the customers of every organization the user collaborates in ([Sign in](auth.md)).
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -134,7 +140,7 @@ An unknown customer answers `404 unknown_user`.
 
 ### Identity
 
-`Identity` is the verification file of a person (`mode` `IdentityMode.KYC`) or of a business (`IdentityMode.KYB`). The verification itself — questionnaire, documents — is not part of this SDK: read its progress here. Whether a validated identity is required before the financial resources depends on your organization ([Activation and identity](../concepts.md#activation-and-identity)).
+`Identity` is the verification file of a person (`mode` `IdentityMode.KYC`) or of a business (`IdentityMode.KYB`). The questionnaire, the documents, their review and the renewal go through `client.identity` ([Identity](identity.md)): read the progress here. Whether a validated identity is required before the financial resources depends on your organization ([Activation and identity](../concepts.md#activation-and-identity)).
 
 | Field | Description |
 |---|---|
@@ -142,7 +148,7 @@ An unknown customer answers `404 unknown_user`.
 | `state` | `IdentityState.CREATED`, `IN_PROGRESS`, `WAIT`, `PENDING`, `VALIDATED`, `REJECTED`, `FROZEN`, `EXPIRED` or `CLOSED` |
 | `mode` | `IdentityMode.KYC` or `IdentityMode.KYB` |
 | `form` | KYC — the answers of the KYC questionnaire: `european_residency` (boolean), `ppe` (politically exposed person, boolean), `ppp` (relative of a politically exposed person, boolean), `source_income`, `net_income`, `experience` (crypto experience); plus `score` (internal scoring) and `submittedAt` — KYB: `activity` (business activity), `score`, `submittedAt` |
-| `data.steps` | One entry per step, `{ status, submittedAt }` — KYC: `info`, `selfie`, `identity`, `residency`; KYB: `info`, `kbis`, `status`, `domiciliation`, `rbe` |
+| `data.steps` | One `IdentityStep` per step, `{ status, submittedAt }` — KYC: `info`, `selfie`, `identity`, `residency`; KYB: `info`, `kbis`, `status`, `domiciliation`, `rbe`. The step `identity` adds `selected`: `passport`, `id` or `null`. Once reviewed, a step adds `history`, its decisions oldest first — `IdentityReview`: `action` (`validate`, `reject` or `request`), `reason` (or `null`), `at`, `by` (the uuid of the person who decided, or the name of the identity provider for an automatic check) |
 | `data.verificationUrl` | URL of the identity verification when the provider hosts it, `null` otherwise |
 | `data.hosted` | Whether the verification is hosted by the provider |
 | `data.notifications` | Internal flag |
@@ -188,6 +194,74 @@ await client.customer.update('CUSTOMER_UUID', {
 
 These are the only settings an API key may write — the account details, the identity state and the address are not — and the SDK sends nothing else. The API answers with an empty body: the promise resolves with `undefined`.
 
+## Freeze
+
+```
+client.customer.freeze(user: UserRef): Promise<void>
+```
+
+`user` is the account, **by uuid** or by model — an email answers `404 unknown_user`. Needs a session of the compliance of the customer — the administrators and the compliance administrators of the organization, and a compliance officer for the customers of its branch ([Configuration](../configuration.md#session)); a client built on an API key gets a `TypeError` before any request.
+
+**The freeze takes effect at once**: the account becomes `FROZEN`, every session of it ends, and its operations are refused until it is unfrozen. Freezing a frozen account changes nothing.
+
+```ts
+await client.customer.freeze('CUSTOMER_UUID')
+```
+
+## Unfreeze
+
+```
+client.customer.unfreeze(user: UserRef): Promise<void>
+```
+
+Makes the account `ENABLED`, with the same session — **whatever its state, frozen or not**: an account still awaiting its activation, frozen or never frozen, becomes `ENABLED` without it. Unfreeze only an account you froze, and freeze only an account that is active. Unfreezing an active account changes nothing.
+
+```ts
+await client.customer.unfreeze('CUSTOMER_UUID')
+```
+
+## Address
+
+```
+client.customer.address(user: UserRef, params: AccountAddressParams): Promise<void>
+```
+
+`user` is the account, by uuid, email or model. Needs a session of the compliance of the customer — the administrators and the compliance administrators of the organization, and a compliance officer for the customers of its branch ([Configuration](../configuration.md#session)); a client built on an API key gets a `TypeError` before any request. The three forms of [`client.account.address()`](account.md#address): `address` alone writes the first address of the account, `uuid` with `address` rewrites that one, `main` makes an address already known the main one.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `params.address` | `string` | The address, as one line of text — alone, it writes the first address of the account |
+| `params.uuid` | `string` | With `address`: the address to rewrite |
+| `params.asDefault` | `boolean` | With `uuid`: makes that one the main address |
+| `params.main` | `string` | Makes an address already known the main one |
+
+```ts
+await client.customer.address('CUSTOMER_UUID', { address: '35 rue du Bac, 75007 Paris' })
+```
+
+An account without an address yet takes `address` (`400 required_index_missing::address`), `uuid` and `main` playing no part. Once it has one, `address` alone answers `417 missing_address_identifier` — name the address to change with `uuid`, or choose the main one with `main` —, and an address of another account `404 unknown_address`.
+
+## Collaborations
+
+```
+client.customer.collaborations(user: UserRef, params?: AccountCollaborationsParams): Promise<Page<Collaboration>>
+```
+
+`user` is the account, by uuid, email or model — with a key or a session.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `params.includeRevoked` | `boolean` | Default `false`: the links that were revoked are left out; a link awaiting an answer — an invitation, or the account of a customer not yet activated — is never listed |
+
+**Only the links to the organizations where the caller may read the collaborators are answered**: a key reads the link to its own organization, and gets an empty list without the right to read them ([Rights](apikeys.md#rights)). The list is not paginated: `count` is everything there is. Each item is a `Collaboration`, as [Collaborators](collaborator.md#get) answers it.
+
+```ts
+const links = await client.customer.collaborations('CUSTOMER_UUID')
+
+console.log(links.items[0]?.organization.name)   // 'ACME'
+console.log(links.items[0]?.roles)               // ['ROLE_USER']
+```
+
 ## Errors
 
 In addition to the [common errors](../errors.md#common-errors):
@@ -195,12 +269,22 @@ In addition to the [common errors](../errors.md#common-errors):
 | Status | `code` | Meaning |
 |---|---|---|
 | `400` | `invalid_fin` | `account.fin` (tax identification number) is longer than 100 characters, or not a scalar |
+| `400` | `required_index_missing::address` | `address`: the account has none yet, and `address` is missing |
 | `403` | `missing_group_organization_or_manager` | `group.manager` is missing |
-| `404` | `unknown_user` | Unknown customer (`get`), or unknown `manager` (`list`) |
+| `403` | `cannot_target_self` | `freeze`, `unfreeze`: the account is the caller's own |
+| `403` | `forbidden_role` | `collaborations`, `address`, with a session: the person holds no role above this customer in your organization |
+| `403` | `identity_not_verified` | `collaborations`, `address`, with a session: the identity file of the person is not validated, and your organization asks for it |
+| `403` | `forbidden_account_freeze` | `freeze`: the caller is not the compliance of the customer |
+| `403` | `forbidden_account_unfreeze` | `unfreeze`: the caller is not the compliance of the customer |
+| `403` | `not_compliance` | `address`: the caller is not the compliance of the customer |
+| `404` | `unknown_user` | Unknown customer, or one outside your organization (`get`, `freeze`…) — `freeze` and `unfreeze` take the uuid only; or unknown `manager` (`list`) |
+| `404` | `unknown_address` | `address`: that address does not belong to the account |
 | `409` | `user_already_assigned` | The person is already a **customer** of another organization. Being an employee elsewhere does not block anything: only the customer role is exclusive |
 | `409` | `account_unavailable` | The email belongs to an account still being created (less than 14 days ago) |
 | `412` | `user_not_attachable` | The email belongs to an active account without a validated KYC |
+| `417` | `missing_address_identifier` | `address`: `address` alone on an account that has an address already, or none of `address`, `uuid` and `main` |
 | `422` | `invalid_include_closed` | `includeClosed` is not a boolean value |
+| `422` | `invalid_include_revoked` | `includeRevoked` is neither `true` nor `false` |
 
 ## Related
 
@@ -208,4 +292,8 @@ In addition to the [common errors](../errors.md#common-errors):
 - [Activation and identity](../concepts.md#activation-and-identity) — what a customer can do before and after activation, and when a validated identity is required
 - [Bank accounts](bank.md) — the EUR account of a customer
 - [Custody wallets](custody.md) — their crypto wallets
+- [Invitations](invitation.md) — sending the activation email again, and the invitation a customer created on an account that already exists receives
+- [Identity](identity.md) — the questionnaire, the documents and their review, the renewal of a file
+- [Compliance alerts](alert.md) — the other way a customer is blocked
+- [Collaborators](collaborator.md) — the shape of a link
 - [Webhooks](webhooks.md) — `user.created` and the `user.identity.*` events

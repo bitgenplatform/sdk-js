@@ -46,7 +46,7 @@ interface Page<T> { count: number, items: T[] }
 const { count, items } = await client.customer.list({ offset: 0, limit: 50 })
 ```
 
-`client.core.list` and `client.bot.modules` are not paginated: their `count` is everything that matches. `client.autotrading.journal` is the one paginated list with a bound: it pages inside a window of ten thousand lines, and its `count` stops there ([Automated trading](resource/autotrading.md#journal)).
+`client.core.list`, `client.bot.modules` and `client.account.collaborations` are not paginated: their `count` is everything that matches. `client.autotrading.journal` is the one paginated list with a bound: it pages inside a window of ten thousand lines, and its `count` stops there ([Automated trading](resource/autotrading.md#journal)).
 
 ## Query booleans
 
@@ -101,7 +101,7 @@ Each key is a list of `[epoch seconds, value]` points: `d` covers the last 24 ho
 
 By default `client.customer.create` sends the customer an activation email. Until they click it, the account stays `CustomerState.CREATED` (`setup.needActivation` is `true`) and the **financial resources do not see it**: `client.bank` answers `404 unknown_bank`, `client.custody` and `client.staking` `403 org_forbidden`, `client.trading` `403 user_not_in_scope`. Only `client.customer.list` (where the customer appears as `CREATED`) and `client.customer.get` see it. An organization that handles onboarding itself creates its customers with `needActivation: false` — usable right away, no BITGEN email — and `notify: false` for no BITGEN emails at all ([Customers › create](resource/customer.md#create)).
 
-If your organization uses BITGEN's identity verification, the customer's identity (KYC for a person, KYB for a business) must be validated first — `412 owner_identity_not_validated` when reading the EUR account, `403 kyc_not_validated` on custody, trading and staking otherwise. An organization that verifies the identity of its customers by its own means has no such requirement. The verification itself is not part of the SDK; its state is `identity.state` ([Customers › Identity](resource/customer.md#identity)).
+If your organization uses BITGEN's identity verification, the customer's identity (KYC for a person, KYB for a business) must be validated first — `412 owner_identity_not_validated` when reading the EUR account, `403 kyc_not_validated` on custody, trading and staking otherwise. An organization that verifies the identity of its customers by its own means has no such requirement. The verification — questionnaire, documents, their review by your compliance — goes through `client.identity` ([Identity](resource/identity.md)); its state is `identity.state` ([Customers › Identity](resource/customer.md#identity)).
 
 ![Activation and identity: from the creation of a customer to the financial resources](media/activation.svg)
 

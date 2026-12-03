@@ -5,6 +5,7 @@ import { amount, assetId, pathSegment, resolveUuid } from '../utils.js'
 /**
  * `/custody` — permissions `custody.read`, `custody.write`. Crypto wallets per customer and asset.
  * `{user}` = customer uuid — or the organization uuid (the scope) for its treasury wallets, read-only.
+ * Freezing a wallet and reconciling it with the custodian are the compliance's, with a session.
  */
 export class CustodyResource {
   constructor(private readonly http: HttpClient) {}
@@ -33,5 +34,33 @@ export class CustodyResource {
    */
   async withdraw(user: UserRef, params: CustodyWithdrawParams): Promise<{ transaction: string | null }> {
     return await this.http.put(`/custody/${pathSegment(resolveUuid(user), 'user')}`, { ...params, asset: assetId(params.asset), amount: amount(params.amount) })
+  }
+
+  /** Freezes the wallet of a customer: nothing leaves it, and a deposit is held for the compliance. A session of the compliance */
+  async freeze(user: UserRef, asset: AssetInput): Promise<void> {
+    await this.adjust('freeze', user, asset)
+  }
+
+  /** Unfreezes the wallet of a customer. A session of the compliance */
+  async unfreeze(user: UserRef, asset: AssetInput): Promise<void> {
+    await this.adjust('unfreeze', user, asset)
+  }
+
+  /**
+   * Sets the balance of the wallet of a customer to what the custodian holds for it — the books follow the custodian.
+   * A session of the compliance
+   */
+  async resync(user: UserRef, asset: AssetInput): Promise<void> {
+    await this.adjust('resync', user, asset)
+  }
+
+  /** Acknowledges a surplus at the custodian, the balance untouched. A session of the compliance */
+  async dismiss(user: UserRef, asset: AssetInput): Promise<void> {
+    await this.adjust('dismiss', user, asset)
+  }
+
+  private async adjust(action: string, user: UserRef, asset: AssetInput): Promise<void> {
+    this.http.requireSession(`client.custody.${action}()`)
+    await this.http.patch(`/custody/${pathSegment(resolveUuid(user), 'user')}/${pathSegment(assetId(asset), 'asset')}`, { action })
   }
 }

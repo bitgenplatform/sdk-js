@@ -1,4 +1,4 @@
-// `client.customer` smoke tests against the mock API (contract § 4).
+// `client.customer` smoke tests against the mock API (contract § 4, its compliance calls included).
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { Locale, OrganizationCategory } from '../../dist/esm/index.js'
@@ -29,7 +29,27 @@ const ACCOUNT = {
   setup: SETUP,
 }
 
+const TOKEN = '0f1e2d3c4b5a69788796a5b4c3d2e1f0'
+const SESSION = { accessToken: TOKEN, sessionStartAt: 1796154520, sessionEndAt: 1796158120, rememberMe: false, data: [] }
+const COLLABORATION = {
+  uuid: 'collab-uuid', createdAt: 1777027045, state: 'ENABLED',
+  collaborator: { uuid: UUID, state: 'ENABLED', login: 'jean@valjean.fr', bot: false },
+  manager: { uuid: 'manager-uuid', state: 'ENABLED', login: 'marie@acme.fr', bot: false },
+  organization: { uuid: 'org-uuid', createdAt: 1777026074, state: 'ENABLED', hub: null, name: 'ACME', mode: 'enterprise', owner: null },
+  invitation: null, roles: ['ROLE_USER'], mandate: 'NONE', mandatedAt: null,
+}
+const PATCHED = (req, res) => {
+  res.writeHead(req.method === 'PATCH' ? 200 : 405, { 'content-type': 'application/json' })
+  res.end(JSON.stringify([]))
+}
+
 const ROUTES = {
+  '/account/login': [202, { uuid: 'user-uuid', session: SESSION }],
+  [`/account/freeze/${UUID}`]: PATCHED,
+  [`/account/unfreeze/${UUID}`]: PATCHED,
+  [`/account/address/${UUID}`]: [200, []],
+  [`/account/${UUID}/collaborations`]: [200, { count: 1, items: [COLLABORATION] }],
+  '/account/john%2Btest%40doe.com/collaborations': [200, { count: 1, items: [COLLABORATION] }],
   '/customer': (req, res) => {
     const [status, payload] = req.method === 'POST' ? [201, { uuid: UUID }] : [200, { count: 1, items: [CUSTOMER] }]
     res.writeHead(status, { 'content-type': 'application/json' })
@@ -46,10 +66,12 @@ const ROUTES = {
 
 let api
 let client
+let session
 
 before(async () => {
   api = await startMockApi(ROUTES)
   client = clientFor(api.port).client
+  session = clientFor(api.port, { apiKey: undefined, login: 'jb@bitgen.com', password: 'secret-password' }).client
 })
 
 after(() => api.stop())
@@ -135,5 +157,79 @@ test('customer.update → 403 forbidden_permission', async () => {
     await rejectsWith(() => c.customer.update(UUID, { theme: 'dark' }), 403, 'forbidden_permission')
   } finally {
     forbidden.stop()
+  }
+})
+
+test('customer.freeze / unfreeze → PATCH /account/freeze|unfreeze/{uuid}, no body, with a session', async () => {
+  for (const action of ['freeze', 'unfreeze']) {
+    assert.equal(await session.customer[action](UUID), undefined)
+    assert.equal(api.last().method, 'PATCH')
+    assert.equal(api.last().url, `/account/${action}/${UUID}`)
+    assert.equal(api.last().body, '')
+    assert.equal(api.last().headers.authorization, `Bearer ${TOKEN}`)
+    await session.customer[action]({ uuid: UUID })
+    assert.equal(api.last().url, `/account/${action}/${UUID}`)
+  }
+})
+
+test('customer.address → PUT /account/address/{user}, the body as given', async () => {
+  assert.equal(await session.customer.address(UUID, { address: '35 rue du Bac, 75007 Paris' }), undefined)
+  assert.equal(api.last().method, 'PUT')
+  assert.equal(api.last().url, `/account/address/${UUID}`)
+  assert.deepEqual(api.lastBody(), { address: '35 rue du Bac, 75007 Paris' })
+  await session.customer.address({ uuid: UUID }, { uuid: 'address-uuid', address: '1 rue de Paris', asDefault: true })
+  assert.deepEqual(api.lastBody(), { uuid: 'address-uuid', address: '1 rue de Paris', asDefault: true })
+  await session.customer.address(UUID, { main: 'address-uuid' })
+  assert.deepEqual(api.lastBody(), { main: 'address-uuid' })
+})
+
+test('customer.collaborations → GET /account/{user}/collaborations, with a key or a session', async () => {
+  assert.deepEqual(await client.customer.collaborations(UUID), { count: 1, items: [COLLABORATION] })
+  assert.equal(api.last().method, 'GET')
+  assert.equal(api.last().url, `/account/${UUID}/collaborations`)
+  assert.equal(api.last().headers['api-key'], 'secret')
+  await client.customer.collaborations('john+test@doe.com', { includeRevoked: true })
+  assert.equal(api.last().url, '/account/john%2Btest%40doe.com/collaborations?includeRevoked=true')
+  await session.customer.collaborations({ uuid: UUID }, { includeRevoked: false })
+  assert.equal(api.last().url, `/account/${UUID}/collaborations?includeRevoked=false`)
+  assert.equal(api.last().headers.authorization, `Bearer ${TOKEN}`)
+})
+
+test('freezing and writing an address need a session: a key is refused before any request', async () => {
+  const before = api.seen.length
+  const calls = {
+    freeze: () => client.customer.freeze(UUID),
+    unfreeze: () => client.customer.unfreeze(UUID),
+    address: () => client.customer.address(UUID, { address: 'x' }),
+  }
+  for (const [name, call] of Object.entries(calls)) {
+    await assert.rejects(call, { name: 'TypeError', message: `client.customer.${name}() needs a session: give login and password, or a token, in the configuration` })
+  }
+  for (const bad of ['', ' ', { uuid: '' }]) {
+    await assert.rejects(() => session.customer.freeze(bad), { name: 'TypeError', message: 'user must be a non-empty uuid or email, or a model with a non-empty uuid' })
+    await assert.rejects(() => client.customer.collaborations(bad), TypeError)
+  }
+  await assert.rejects(() => session.customer.unfreeze('..'), { name: 'TypeError', message: 'user must not be "." or ".."' })
+  assert.equal(api.seen.length, before)
+})
+
+test('the compliance calls → BitgenError { status, code }', async () => {
+  const cases = [[403, 'forbidden_account_freeze'], [403, 'cannot_target_self'], [404, 'unknown_user'], [403, 'not_compliance'],
+    [417, 'missing_address_identifier'], [404, 'unknown_address'], [422, 'invalid_include_revoked']]
+  for (const [status, code] of cases) {
+    const failing = await startMockApi({
+      '/account/login': [202, { uuid: 'user-uuid', session: SESSION }],
+      [`/account/freeze/${UUID}`]: error(status, code), [`/account/unfreeze/${UUID}`]: error(status, code),
+      [`/account/address/${UUID}`]: error(status, code), [`/account/${UUID}/collaborations`]: error(status, code),
+    })
+    try {
+      const { client: c } = clientFor(failing.port, { apiKey: undefined, login: 'jb@bitgen.com', password: 'secret-password' })
+      await rejectsWith(() => c.customer.freeze(UUID), status, code)
+      await rejectsWith(() => c.customer.unfreeze(UUID), status, code)
+      await rejectsWith(() => c.customer.address(UUID, {}), status, code)
+      await rejectsWith(() => c.customer.collaborations(UUID), status, code)
+    } finally {
+      failing.stop()
+    }
   }
 })

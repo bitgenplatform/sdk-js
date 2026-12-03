@@ -60,3 +60,37 @@ export interface TransactionListParams {
   /** Max 100 on this list */
   limit?: number
 }
+
+/** Where a seized bank deposit goes: the account of the authority that ordered the seizure */
+export interface BankSeizure {
+  iban: string
+  /** Who holds that account */
+  beneficiary: string
+  /** The reference the authority gave */
+  reference: string
+  bic?: string
+  /** The name of the bank */
+  bank?: string
+}
+
+/** Where a seized crypto deposit goes: an address the API checks for the asset of the transaction */
+export interface CustodySeizure {
+  address: string
+  /** The tag or memo some networks ask for */
+  tag?: string
+}
+
+/** The destination of `client.transaction.seize()`: a bank account for a bank transaction, an address for a crypto deposit */
+export type TransactionSeizure = BankSeizure | CustodySeizure
+
+/**
+ * The account a failed bank deposit is refunded to — **it replaces the bank details of the customer**. Leave it out to
+ * refund the account on file.
+ */
+export interface TransactionRefund {
+  iban?: string
+  bic?: string
+  /** The name of the bank */
+  bank?: string
+}
+

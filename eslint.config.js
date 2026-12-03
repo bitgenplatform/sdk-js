@@ -15,7 +15,7 @@ export default defineConfig([
   {
     files: ['tests/**/*.js', 'scripts/**/*.js'],
     languageOptions: {
-      globals: { process: 'readonly', URL: 'readonly', Buffer: 'readonly', TextEncoder: 'readonly' },
+      globals: { process: 'readonly', URL: 'readonly', Buffer: 'readonly', TextEncoder: 'readonly', setTimeout: 'readonly' },
     },
   },
 

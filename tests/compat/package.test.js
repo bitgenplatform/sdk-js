@@ -68,6 +68,7 @@ const client = new BitgenClient({ scope: 'YOUR_ORGANIZATION_SCOPE', apiKey: 'YOU
 const err = new BitgenError(400, { error: true, message: 'invalid_amount', code: 400 })
 console.log(JSON.stringify({
   client: client instanceof BitgenClient,
+  auth: typeof client.auth.login === 'function',
   asset: typeof client.asset.get === 'function',
   customer: typeof client.customer.create === 'function',
   bank: typeof client.bank.withdraw === 'function',
@@ -87,6 +88,7 @@ console.log(JSON.stringify({
 `
 const JS_EXPECTED = {
   client: true,
+  auth: true,
   asset: true,
   customer: true,
   bank: true,
@@ -134,6 +136,9 @@ const TS_EXPECTED = {
   txAlerts: [true, 'KYT'], coreAssets: ['ETH', null], staking: ['p', 'something-new', 1],
   webhooks: ['sent', 'something.new', null], apikeys: [null, 'Hub', 200],
   constants: ['STAKING', 'RAMP', 'buy', 'custody.sent', 'something.new', 17, 4, true, 35, 'B2B', true, true, 'ARCHIVED'],
+  account: [1, true, false, 's', 3, 'ENABLED', 'FR', 'c'],
+  organizations: [4, '1 rue', 'WAIT', 'premium'],
+  collaborators: [3, 'ROLE_EMPLOYEE', 'a@b.c', true, 1, true, 'decline'],
 }
 
 for (const [name, project] of Object.entries(TS_PROJECTS)) {

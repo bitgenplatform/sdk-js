@@ -1,4 +1,4 @@
-export type { ApikeyState } from '../constants.js'
+export type { ApikeyState, ApikeyDuration } from '../constants.js'
 import type { ApikeyState } from '../constants.js'
 
 export interface Apikey {
@@ -26,6 +26,13 @@ export interface ApikeyLog {
   payload: string
   status: number
   error: string | null
+}
+
+/** A key just created (`client.apikeys.create()`) — the only time the API gives its secret */
+export interface CreatedApikey {
+  /** The secret of the key, to keep at once: the API stores only its hashes and never gives it again */
+  apiKey: string
+  name: string
 }
 
 export interface ApikeyListParams {

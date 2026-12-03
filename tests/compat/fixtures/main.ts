@@ -3,21 +3,26 @@
 declare const console: { log: (...args: unknown[]) => void }
 import {
   BitgenClient, BitgenError, Env, Asset,
-  ApikeyState, AssetState, BankDirection, CoreState, CoreType, CustomerState, IdentityMode, IdentityState, Locale, OrderSide, OrderState,
+  AlertSeverity, AlertState, AlertType, ApikeyDuration, ApikeyState, AssetState, InvoiceState, BankDirection, CoreState, CoreType, CustomerState, IdentityMode, IdentityState, Locale, OrderSide, OrderState,
   OrganizationCategory, StakingMovementKind, StakingMovementState, StakingPositionState, SubscriberState, TradingDirection, TransactionDirection, TransactionSource,
   TransactionState, WalletState, WalletType, WebhookEventName,
+  CollaborationRole, CollaborationState, InvitationAction, OrganizationMode, TfaMode,
 } from '@bitgen/sdk'
 import type {
   BitgenConfig, BitgenEnv, UserRef, BitgenErrorBody, History, Page, AssetTicker, AssetRef, AssetInput, Created,
   UserSummary, OrganizationSummary,
-  Customer, Account, Identity, CustomerSetup, CreateCustomerParams, UpdateCustomerParams,
+  Customer, Account, Identity, CustomerSetup, CustomerAccount, CreateCustomerParams, UpdateCustomerParams,
   Amount, BankAccount, BankOperation, BankWithdrawParams, BankCreditParams,
   Wallet, CustodyPortfolio, TravelRule, CustodyWithdrawParams,
   Order, OrderUser, TradingOrderParams, TradingListParams,
   Transaction, TransactionAlert, TransactionListParams, Core, CoreListParams,
   StakingMovement, StakingPosition, CoreRef, StakingOperation, StakingPortfolio, StakeParams, StakingListParams, StakingAmountParams, PageParams,
   WebhookEvent, WebhookSubscriptions, Subscriber, DeliveryLog, WebhookType, VerifyInput,
-  Apikey, ApikeyLog, ApikeyListParams,
+  Apikey, ApikeyLog, ApikeyListParams, CreatedApikey, Invoice, InvoiceData, InvoiceLine, InvoiceRef, Alert, AlertListParams, AlertInspection, AlertRef,
+  AuthSession,
+  Me, MeSession, UpdateAccountParams, TfaParams, RegisterParams, ActivateParams,
+  Organization, OrganizationListItem, UserOrganization, OrganizationRef, UpdateOrganizationParams,
+  Collaboration, CollaborationLink, CollaborationRef, Collaborator, Person, AddCollaboratorParams, CollaboratorListParams,
 } from '@bitgen/sdk'
 
 // Env.* is assignable to BitgenEnv, the raw string too
@@ -51,6 +56,18 @@ const ticker: AssetTicker = asset.ticker
 const assetRef: AssetRef = { uuid: 'a', iso: 'ETH', label: 'Ethereum' }
 // an asset is given as a string (`Asset.ETH`, a uuid) or as a model
 const assetInputs: AssetInput[] = [Asset.ETH, 'uuid', asset, assetRef]
+
+// A client signs in with a login and a password instead of a key, and `client.auth` is that session
+const signedIn = new BitgenClient({ scope: 's', login: 'user@example.com', password: 'p', remember: true })
+export const signIn = (): Promise<AuthSession> => signedIn.auth.login()
+export const secondFactor = (): Promise<AuthSession> => signedIn.auth.tfa('123456')
+export const signOut = (): Promise<void> => signedIn.auth.logout()
+export const heldSession = (): AuthSession | null => signedIn.auth.session()
+export const held: AuthSession | null = null
+export const movedScope = (): void => signedIn.useScope('another-organization')
+// a client given a token of a session already open
+const fromToken = new BitgenClient({ scope: 's', token: 'A_SESSION_TOKEN' })
+export const fromTokenSession = (): AuthSession | null => fromToken.auth.session()
 
 // Resource methods are typed
 const countOf = (r: Page<Asset>): number => r.count + r.items.length
@@ -188,7 +205,7 @@ const knownEvent = { delivery_id: 'd', timestamp: 1, event: WebhookEventName.CUS
 const eventLabel: string = knownEvent.event === WebhookEventName.CUSTODY_SENT ? 'sent' : knownEvent.event
 const customEvent: WebhookEvent = { ...knownEvent, event: 'something.new' }
 
-// apikeys (read-only): nullable hub / owner, both ways; the key by uuid or by model
+// apikeys: nullable hub / owner, both ways; the key by uuid or by model; created with a session, revoked
 const apikeyBare: Apikey = { uuid: 'k', state: ApikeyState.ENABLED, name: 'backend', permissions: ['asset.read'], expireAt: 2, createdAt: 1, organization: { uuid: 'o', state: 'ENABLED', name: 'BITGEN', hub: null, owner: null } }
 const apikeyFull: Apikey = { ...apikeyBare, state: ApikeyState.REVOKED, organization: { ...apikeyBare.organization, hub: { uuid: 'h', state: 'ENABLED', name: 'Hub', options: {} }, owner: { uuid: 'u', login: 'a@b.c', firstname: 'Ada', lastname: null } } }
 const apikeyLog: ApikeyLog = { date: 1, path: 'GET /asset', payload: '{}', status: 200, error: null }
@@ -197,6 +214,28 @@ export const keys = (): Promise<Page<Apikey>> => client.apikeys.list(apikeyList)
 export const key = (): Promise<Apikey> => client.apikeys.get('k')
 export const keyByModel = (): Promise<Apikey> => client.apikeys.get(apikeyFull)
 export const keyLogs = (): Promise<Page<ApikeyLog>> => client.apikeys.logs(apikeyBare, { limit: 50 })
+const duration: ApikeyDuration = ApikeyDuration.THREE_MONTHS
+export const keyCreated = (): Promise<CreatedApikey> => client.apikeys.create('backend', ['asset.read'], duration)
+export const keySecret = async (): Promise<string> => (await keyCreated()).apiKey
+export const keyRevoked = (): Promise<void> => client.apikeys.revoke(apikeyFull)
+// invoice: the page, the link to the PDF; the organization of the data is absent from the invoice of a customer
+const invoiceLine: InvoiceLine = { label: 'Subscription', amount: 42, quantity: 1, amountWithoutVat: 35, serviceCost: 0, vat: 7 }
+const invoiceData: InvoiceData = { title: 'Invoice', locale: 'EN', address: '1 rue', items: [invoiceLine], invoice: { date: '24/04/2026', number: 'N', payment: [{ mode: 'sepa' }] }, customer: { firstname: 'Ada', lastname: 'L', email: 'a@b.c' } }
+const invoice: Invoice = { uuid: 'i', state: InvoiceState.PAID, amount: 42, data: { ...invoiceData, organization: { name: 'ACME', number: '1', vat: 'FR1' } }, createdAt: 1, updatedAt: 2 }
+const invoiceRef: InvoiceRef = invoice
+export const invoices = (): Promise<Page<Invoice>> => client.invoice.list({ offset: 0, limit: 50 })
+export const invoiceLink = (): Promise<string> => client.invoice.download(invoiceRef)
+export const invoiceLinkByUuid = (): Promise<string> => client.invoice.download('INVOICE_UUID')
+// alert: the filters, the inspection, the actions of the compliance with their reason
+const alertFilters: AlertListParams = { status: AlertState.OPEN, severity: AlertSeverity.CRITICAL, type: AlertType.AML, user: 'u', offset: 0, limit: 50 }
+export const alerts = (): Promise<Page<Alert>> => client.alert.list(alertFilters)
+export const alertRiskProfile = async (): Promise<Record<string, unknown> | null> => (await alerts()).items[0]?.risk_profile ?? null
+const alertRef: AlertRef = 'ALERT_UUID'
+export const inspection = (): Promise<AlertInspection> => client.alert.inspect(alertRef)
+export const lastEvent = async (): Promise<string | null> => (await inspection()).context.last_event_at
+export const closed = (): Promise<void> => client.alert.proceed(alertRef, 'Checked')
+export const reported = (): Promise<void> => client.alert.report(alertRef)
+export const confirmed = (): Promise<void> => client.alert.confirmDeclaration(alertRef, 'TRACFIN-REF')
 const customerState: Customer['state'] = CustomerState.CREATED
 const locale: Locale = updateParams.locale ?? Locale.FR
 
@@ -270,6 +309,79 @@ export function typeProbes(): void {
   console.log(bad, badType, partial, noManager, withRole, business, spanish, extra, wrongForm, noAmount, allOp, noTarget, mixedRule, upperDirection, noAsset, walletAsAsset, notACustomer, badCoreType, lowerDirection, lowerKind, noProvider, noSecret, legacySetup)
 }
 
+// ─── Account, organizations, collaborators, invitations ──────────────────────
+
+const organizationFees = { deposit: { percent: -1, fiat: -1 }, transaction: { percent: -1, fiat: -1 }, staking: { percent: -1, fiat: -1 }, custody: { percent: -1, fiat: -1 }, exit: { percent: -1, fiat: -1 } }
+const organization: Organization = {
+  uuid: 'o', createdAt: 1, state: 'ENABLED', address: { uuid: 'a', address: '1 rue' },
+  hub: { uuid: 'h', state: 'ENABLED', name: 'Hub', options: {}, createdAt: 1, updatedAt: 2, isAvailable: true },
+  name: 'Ledgity', registrationNumber: '1', vat: 'FR1', options: { canMandate: false, openApi: true },
+  mode: OrganizationMode.ENTERPRISE, fees: organizationFees, owner: null,
+}
+// in the list, the address is a string and the hub has no date
+const listedOrganization: OrganizationListItem = { ...organization, address: '1 rue', hub: { uuid: 'h', state: 'ENABLED', name: 'Hub', options: {} } }
+const link: CollaborationLink = { uuid: 'c', state: CollaborationState.WAIT, invitation: { state: 'SENT', email: 'a@b.c', firstname: 'Ada', lastname: null }, roles: [CollaborationRole.ADMIN], mandate: 'NONE', mandatedAt: null }
+const userOrganization: UserOrganization = {
+  uuid: 'o', state: 'ENABLED', address: organization.address, hub: organization.hub,
+  name: 'Ledgity', registrationNumber: '1', vat: 'FR1', options: organization.options,
+  mode: OrganizationMode.ENTERPRISE, fees: organizationFees, owner: null, collaboration: link,
+}
+const organizationRefs: OrganizationRef[] = ['o', organization, listedOrganization, userOrganization]
+
+const me: Me = {
+  uuid: 'u', identity, business: [], organizations: [userOrganization],
+  account: { email: 'a@b.c', firstname: 'Ada', lastname: null, fin: null, birthdate: null, phoneNumber: null, phoneZone: null, address: null, referralCode: 'r' },
+  notifications: { login: true, newsletter: false },
+  client: { roles: [CollaborationRole.USER], hasTfa: false, hasPhishing: false, isValid: true, tfa: { secret: 's', qrc: 'otpauth://' } },
+  setup: legacySetup,
+  session: { sessionStartAt: 1, sessionEndAt: 2, rememberMe: false, data: [] },
+}
+// `Me` is an `Account`, so it is a `UserRef` too
+const meAsUser: UserRef = me
+const meSession: MeSession = me.session
+const tfaSecret: string | null = me.client.tfa?.secret ?? null
+
+const collaboration: Collaboration = {
+  uuid: 'c', createdAt: 1, state: CollaborationState.ENABLED,
+  collaborator: { uuid: 'u', state: 'ENABLED', login: 'a@b.c', bot: false }, manager: null,
+  organization: { uuid: 'o', createdAt: 1, state: 'ENABLED', hub: null, name: 'Ledgity', mode: 'enterprise', owner: null },
+  invitation: null, roles: [CollaborationRole.EMPLOYEE], mandate: 'NONE', mandatedAt: null,
+}
+const collaborationRefs: CollaborationRef[] = ['c', collaboration, link]
+const scopeAccount: CustomerAccount = { email: 'a@b.c', firstname: 'Ada', lastname: null, fin: null, birthdate: null, phoneNumber: null, phoneZone: null, address: { uuid: 'a', state: 'ENABLED', address: '1 rue' }, referralCode: 'r' }
+const scopePerson: Person = {
+  uuid: 'u', createdAt: 1, state: CustomerState.ENABLED, isAvailable: true, login: 'a@b.c',
+  account: scopeAccount, client: { roles: [], hasTfa: false, hasPhishing: false, isValid: true },
+  action: { setup: legacySetup }, identity, canLogin: true, bot: false,
+  collaborations: { collaborator: [], manager: [] },
+}
+const collaborator: Collaborator = {
+  uuid: 'u', createdAt: 1, state: CustomerState.ENABLED, login: 'a@b.c', account: scopeAccount,
+  client: scopePerson.client, action: scopePerson.action, identity, canLogin: true, bot: false,
+  collaborations: scopePerson.collaborations,
+}
+
+const accountSettings: UpdateAccountParams = { theme: 'dark', locale: Locale.EN, notifications: { newsletter: false } }
+const tfaParams: TfaParams = { mode: TfaMode.ENABLED, code: '123456', secret: 's' }
+const registerParams: RegisterParams = { login: 'a@b.c', password: 'p', locale: Locale.FR }
+const activateParams: ActivateParams = { code: 'c' }
+const newMode: UpdateOrganizationParams = { mode: OrganizationMode.PREMIUM }
+const addCollaborator: AddCollaboratorParams = { collaborator: 'u', roles: [CollaborationRole.COMPLIANCE] }
+const collaboratorFilters: CollaboratorListParams = { strict: true, manager: 'u', includeClosed: false }
+const invitationAction: string = InvitationAction.DECLINE
+
+if (Number('0')) {
+  // @ts-expect-error BITGEN opens the organizations: the SDK does not
+  const opened = client.organization.create
+  // @ts-expect-error roles are required when a collaborator is attached
+  const noRoles: AddCollaboratorParams = { collaborator: 'u' }
+  // @ts-expect-error the session of an account carries no token
+  const tokenOfMe: string = me.session.accessToken
+  // @ts-expect-error a wallet is not a link
+  const walletAsLink: CollaborationRef = newWallet
+  console.log(opened, noRoles, tokenOfMe, walletAsLink)
+}
+
 console.log(JSON.stringify({
   client: client instanceof BitgenClient,
   error: err instanceof BitgenError && err instanceof Error,
@@ -297,4 +409,7 @@ console.log(JSON.stringify({
   webhooks: [eventLabel, customEvent.event, deliveryLog.http_code],
   apikeys: [apikeyBare.organization.hub, apikeyFull.organization.hub?.name ?? null, apikeyLog.status],
   constants: [coreType, rawCoreType, lowercase, eventName, anyEventName, values.length, assetInputs.length, Object.isFrozen(CoreType), Object.keys(WebhookEventName).length, category, isB2b, apikeyFull.state === ApikeyState.REVOKED, subscriber.state],
+  account: [me.organizations.length, meAsUser === me, meSession.rememberMe, tfaSecret, Object.keys(accountSettings).length, tfaParams.mode, registerParams.locale ?? null, activateParams.code ?? null],
+  organizations: [organizationRefs.length, listedOrganization.address, userOrganization.collaboration.state, newMode.mode],
+  collaborators: [collaborationRefs.length, collaboration.roles[0], collaborator.login, scopePerson.isAvailable, addCollaborator.roles.length, collaboratorFilters.strict, invitationAction],
 }))

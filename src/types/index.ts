@@ -12,13 +12,38 @@ export type BitgenEnv = (typeof Env)[keyof typeof Env]
 
 export interface BitgenConfig {
   scope: string
-  apiKey: string
+  /** Credentials of a machine integration — exclusive with `login` / `password` and with `token` */
+  apiKey?: string
+  /** Email of the user the SDK signs in as, with `password` — the session is opened on the first call */
+  login?: string
+  /** Password of that user */
+  password?: string
+  /** Token of a session already open — the SDK sends it as is and never signs in */
+  token?: string
+  /** With `login` / `password`: ask for a session that lasts a week instead of an hour — default `false` */
+  remember?: boolean
   env?: BitgenEnv
   host?: string
   port?: number
   isSsl?: boolean
   /** Request timeout in seconds — default 30, `0` = no timeout. Expiry → `BitgenError { status: 0, code: 'request_timeout' }` */
   timeout?: number
+}
+
+/** The session the SDK holds, as `client.auth` answers it */
+export interface AuthSession {
+  /** uuid of the user the session belongs to — `null` while the second factor is awaited */
+  user: string | null
+  /** The token sent on every call; while `isTfaRequired`, the one `tfa()` completes */
+  token: string
+  /** Epoch seconds — `null` while the second factor is awaited */
+  startAt: number | null
+  /** Epoch seconds: a week after `startAt` with `remember`, an hour otherwise — `null` while the second factor is awaited */
+  endAt: number | null
+  /** Whether the session was opened for a week */
+  rememberMe: boolean
+  /** `true` when the account carries a second factor and `tfa()` has not been called yet: no call is authenticated until then */
+  isTfaRequired: boolean
 }
 
 // ─── Shared ───────────────────────────────────────────────────────────────────
@@ -129,6 +154,8 @@ export type {
   IdentityState,
   IdentityMode,
   OrganizationCategory,
+  IdentityReview,
+  IdentityStep,
   KycIdentity,
   KybIdentity,
   Identity,
@@ -183,6 +210,10 @@ export type {
   TransactionAlert,
   Transaction,
   TransactionListParams,
+  BankSeizure,
+  CustodySeizure,
+  TransactionSeizure,
+  TransactionRefund,
 } from './transaction.js'
 
 export type {
@@ -191,7 +222,82 @@ export type {
   CoreConfigField,
   Core,
   CoreListParams,
+  CoreSettingField,
+  CoreSetting,
+  CoreSettings,
+  CoreSettingInput,
+  CoreSettingsInput,
 } from './core.js'
+
+export type {
+  ApplicationEnding,
+  ApplicationState,
+  ExtensionPrice,
+  ExtensionConfig,
+  Extension,
+  ApplicationExtension,
+  ApplicationBot,
+  Application,
+  ScheduledEnding,
+  ApplicationRef,
+  ExtensionRef,
+} from './extension.js'
+
+export type {
+  BusinessActivity,
+  CryptoExperience,
+  IdentityDocument,
+  IdentityDocumentType,
+  IdentityRenewal,
+  IncomeSource,
+  NetIncome,
+  KycSurvey,
+  KybSurvey,
+  IdentityFile,
+  IdentityUpload,
+  IdentityRef,
+} from './identity.js'
+
+export type {
+  DashboardAction,
+  DashboardShare,
+  DashboardOperation,
+  OrganizationDashboard,
+  CustomerDashboard,
+} from './dashboard.js'
+
+export type {
+  InvoiceState,
+  InvoiceLine,
+  InvoiceData,
+  Invoice,
+  InvoiceRef,
+} from './invoice.js'
+
+export type {
+  HubRole,
+  HubState,
+  HubRef,
+  HubListParams,
+  HubMemberAccount,
+  HubMemberPerson,
+  HubMember,
+  HubMemberRef,
+  HubOrganization,
+  HubFeature,
+  HubEnrollment,
+  HubSubscription,
+} from './hub.js'
+
+export type {
+  AlertState,
+  AlertSeverity,
+  AlertType,
+  Alert,
+  AlertListParams,
+  AlertInspection,
+  AlertRef,
+} from './alert.js'
 
 export type {
   StakingMovementState,
@@ -220,10 +326,78 @@ export type {
 
 export type {
   ApikeyState,
+  ApikeyDuration,
   Apikey,
   ApikeyLog,
   ApikeyListParams,
+  CreatedApikey,
 } from './apikeys.js'
+
+export type {
+  TfaMode,
+  MeTfa,
+  MeClient,
+  MeSession,
+  Me,
+  UpdateAccountParams,
+  AccountAddressParams,
+  ChangePasswordParams,
+  TfaParams,
+  PhishingParams,
+  AccountCollaborationsParams,
+  CloseAccountParams,
+  RequestPasswordResetParams,
+  ResetPasswordParams,
+  RegisterParams,
+  ActivateParams,
+} from './account.js'
+
+export type {
+  OrganizationMode,
+  CustomerNotification,
+  Fee,
+  OrganizationFees,
+  OrganizationOptions,
+  OrganizationOwner,
+  OrganizationHubBrief,
+  OrganizationHubDetails,
+  Organization,
+  OrganizationListItem,
+  UserOrganization,
+  OrganizationRef,
+  OrganizationConfigGlobal,
+  OrganizationConfigInterface,
+  OrganizationConfigData,
+  OrganizationConfig,
+  UpdateOrganizationParams,
+  OrganizationListParams,
+} from './organization.js'
+
+export type {
+  CollaborationRole,
+  CollaborationState,
+  CollaborationMember,
+  CollaborationOrganization,
+  CollaborationInvitation,
+  Collaboration,
+  PendingInvitation,
+  CollaborationLink,
+  Person,
+  Collaborator,
+  CollaborationRef,
+  CollaboratorListParams,
+  AddCollaboratorParams,
+  AssignCollaboratorParams,
+  UpdateCollaborationParams,
+  RemoveCollaborationParams,
+} from './collaboration.js'
+
+export type {
+  SearchMatch,
+  CustomerMatch,
+  MatchedPerson,
+  CollaborationMatch,
+} from './search.js'
 
 export type {
   BotState,
