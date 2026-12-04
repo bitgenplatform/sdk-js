@@ -62,7 +62,7 @@ const ROUTES = {
     const body = raw === '' ? {} : JSON.parse(raw)
     const answer = req.method === 'POST'
       ? { uuid: USER }
-      : (body.code === 'no-session' ? { uuid: USER } : { uuid: USER, session: SESSION })
+      : (body.code === 'no-session' ? { uuid: USER } : { uuid: USER, organizations: ME.organizations, session: SESSION })
     res.writeHead(req.method === 'POST' ? 201 : 202, { 'content-type': 'application/json' })
     res.end(JSON.stringify(answer))
   },
@@ -176,7 +176,7 @@ test('the public calls send no credentials, and sign nobody in', async () => {
 
 test('account.activate answers the session the API opened, or null', async () => {
   const opened = await keyed.account.activate({ uuid: USER, hash: 'a-hash', password: NEW_PASSWORD })
-  assert.deepEqual(opened, { user: USER, token: TOKEN, startAt: 1796154520, endAt: 1796158120, rememberMe: false, isTfaRequired: false })
+  assert.deepEqual(opened, { user: USER, token: TOKEN, startAt: 1796154520, endAt: 1796158120, rememberMe: false, isTfaRequired: false, organizations: ME.organizations })
   assert.equal(api.last().method, 'PATCH')
   assert.equal(api.last().url, '/account/register')
   assert.equal(api.last().headers.authorization, undefined)
@@ -187,7 +187,7 @@ test('account.activate answers the session the API opened, or null', async () =>
 test('auth.use carries the session an activation answered', async () => {
   const other = clientFor(api.port, { scope: SCOPE, apiKey: undefined, token: 'first-token' }).client
   const used = other.auth.use(TOKEN)
-  assert.deepEqual(used, { user: null, token: TOKEN, startAt: null, endAt: null, rememberMe: false, isTfaRequired: false })
+  assert.deepEqual(used, { user: null, token: TOKEN, startAt: null, endAt: null, rememberMe: false, isTfaRequired: false, organizations: null })
   await other.account.get()
   assert.equal(api.last().headers.authorization, `Bearer ${TOKEN}`)
 })
@@ -218,4 +218,37 @@ test('account errors → BitgenError { status, code }', async () => {
   const client = clientFor(api2.port, { scope: SCOPE, apiKey: undefined, login: 'jb@bitgen.com', password: PASSWORD }).client
   await rejectsWith(() => client.account.get(), 404, 'unknown_user')
   api2.stop()
+})
+
+test('without a scope: account.get reads the organizations to choose from, the public calls go through', async () => {
+  const unscoped = clientFor(api.port, { scope: undefined, apiKey: undefined, token: TOKEN }).client
+  const before = api.seen.length
+
+  assert.deepEqual(await unscoped.account.get(), ME)
+  await unscoped.account.requestPasswordReset({ login: 'jb@bitgen.com' })
+  await unscoped.account.resetPassword({ code: 'reset-code', password: NEW_PASSWORD })
+  await unscoped.account.register({ login: 'new@bitgen.com', password: NEW_PASSWORD, locale: Locale.FR })
+  assert.equal((await unscoped.account.activate({ uuid: USER, hash: 'a-hash', password: NEW_PASSWORD })).token, TOKEN)
+
+  const sent = api.seen.slice(before)
+  assert.deepEqual(sent.map((request) => `${request.method} ${request.url}`), [
+    'GET /account', 'POST /account/security/password', 'PATCH /account/security/password', 'POST /account/register', 'PATCH /account/register',
+  ])
+  assert.ok(sent.every((request) => request.headers['bitgen-scope'] === undefined))
+  // with a scope it goes too, and carries it
+  await session.account.get()
+  assert.equal(api.last().headers['bitgen-scope'], SCOPE)
+  // what needs an organization is refused before any request
+  await assert.rejects(() => unscoped.account.collaborations(), { name: 'TypeError', message: /^This call needs a scope/ })
+  assert.equal(api.seen.length, before + 6)
+})
+
+test('account.get: an API that answers null organizations — a user who works nowhere — reads as an empty list', async () => {
+  const nowhere = await startMockApi({ '/account': [200, { ...ME, organizations: null }] })
+  const client = clientFor(nowhere.port, { scope: undefined, apiKey: undefined, token: TOKEN }).client
+  try {
+    assert.deepEqual((await client.account.get()).organizations, [])
+  } finally {
+    nowhere.stop()
+  }
 })

@@ -68,6 +68,13 @@ export const movedScope = (): void => signedIn.useScope('another-organization')
 // a client given a token of a session already open
 const fromToken = new BitgenClient({ scope: 's', token: 'A_SESSION_TOKEN' })
 export const fromTokenSession = (): AuthSession | null => fromToken.auth.session()
+// a session may sign in before an organization is chosen: the application picks one of its organizations
+const choosing = new BitgenClient({ login: 'user@example.com', password: 'p' })
+export const choose = async (): Promise<void> => {
+  const organizations: UserOrganization[] | null = (await choosing.auth.login()).organizations
+  const [only] = organizations ?? []
+  if (only !== undefined) choosing.useScope(only.uuid)
+}
 
 // Resource methods are typed
 const countOf = (r: Page<Asset>): number => r.count + r.items.length

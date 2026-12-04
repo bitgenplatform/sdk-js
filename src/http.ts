@@ -15,6 +15,9 @@ const DEFAULT_TIMEOUT = 30
 /** Largest timeout, in seconds: `setTimeout` — hence `AbortSignal.timeout` — accepts at most 2^31 − 1 ms */
 const MAX_TIMEOUT = 2_147_483
 
+/** A call of a session client made before an organization was chosen */
+const NO_SCOPE = 'This call needs a scope: call client.useScope() with one of the organizations of the session, or give scope in the configuration'
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /** Query string entries — `undefined` and `null` are skipped */
@@ -26,11 +29,13 @@ interface RequestOptions {
   query?: Query | undefined
   /** Values this call carries that must never appear in an error — a password given as an argument */
   secrets?: string[] | undefined
+  /** The call goes without a scope too — the API reads none for it (`client.account.get()`) */
+  unscoped?: boolean
 }
 
 export class HttpClient implements AuthTransport {
-  /** Organization uuid the requests carry — resources use it where the API expects the organization */
-  scope: string
+  /** Organization uuid the requests carry — `null` until a session client is given one */
+  private chosenScope: string | null
   private readonly baseUrl: string
   private headers: Record<string, string>
   /** Request timeout in milliseconds (`BitgenConfig.timeout` × 1000), `0` = none */
@@ -42,23 +47,37 @@ export class HttpClient implements AuthTransport {
     if (typeof fetch !== 'function') {
       throw new Error('@bitgen/sdk needs a global fetch: use Node.js 20 or later')
     }
-    requireHeaderValue(config.scope, 'scope')
+    // A key always names its organization; a session may choose it after signing in
+    if (config.scope !== undefined || config.apiKey !== undefined) {
+      requireHeaderValue(config.scope, 'scope')
+    }
 
-    this.scope = config.scope
+    this.chosenScope = config.scope ?? null
     this.credentials = resolveCredentials(config, this)
     this.baseUrl = resolveBaseUrl(config)
     this.timeout = resolveTimeout(config.timeout)
     this.headers = {
       'Content-Type': 'application/json',
       'User-Agent': `bitgen-sdk-nodejs/${VERSION}`,
-      'BITGEN-Scope': config.scope,
+      ...(config.scope === undefined ? {} : { 'BITGEN-Scope': config.scope }),
     }
+  }
+
+  /**
+   * Organization uuid the requests carry — resources use it where the API expects the organization. Read without
+   * one, it refuses the call before any request.
+   */
+  get scope(): string {
+    if (this.chosenScope === null) {
+      throw new TypeError(NO_SCOPE)
+    }
+    return this.chosenScope
   }
 
   /** Work in another organization from now on, the credentials staying as they are */
   useScope(scope: string): void {
     requireHeaderValue(scope, 'scope')
-    this.scope = scope
+    this.chosenScope = scope
     this.headers = { ...this.headers, 'BITGEN-Scope': scope }
   }
 
@@ -88,6 +107,10 @@ export class HttpClient implements AuthTransport {
 
   /** Authenticates the request, and sends it once more when the API refused the session it carried */
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    // Refused before the session is opened: no request at all leaves without the organization the call needs
+    if (options.unscoped !== true && this.chosenScope === null) {
+      throw new TypeError(NO_SCOPE)
+    }
     const auth = await this.credentials.headers()
     try {
       return await this.send<T>(path, options, auth)

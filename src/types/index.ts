@@ -4,6 +4,7 @@ import type { Bot, BotApplication } from './bot.js'
 import type { Strategy } from './autotrading.js'
 import type { Account, Customer } from './customer.js'
 import type { OrderUser } from './trading.js'
+import type { UserOrganization } from './organization.js'
 
 // ─── Client config ────────────────────────────────────────────────────────────
 
@@ -11,7 +12,13 @@ import type { OrderUser } from './trading.js'
 export type BitgenEnv = (typeof Env)[keyof typeof Env]
 
 export interface BitgenConfig {
-  scope: string
+  /**
+   * uuid of the organization the calls are made in (`BITGEN-Scope` header). Required with `apiKey`. With a session it
+   * may wait: signing in, the second factor, signing out, a forgotten password, signing up, an activation and
+   * `client.account.get()` go without it, and `client.useScope()` gives it once the user has chosen among the
+   * `organizations` of their session
+   */
+  scope?: string
   /** Credentials of a machine integration — exclusive with `login` / `password` and with `token` */
   apiKey?: string
   /** Email of the user the SDK signs in as, with `password` — the session is opened on the first call */
@@ -44,6 +51,12 @@ export interface AuthSession {
   rememberMe: boolean
   /** `true` when the account carries a second factor and `tfa()` has not been called yet: no call is authenticated until then */
   isTfaRequired: boolean
+  /**
+   * The organizations of the user, as the sign-in answered them — an invitation awaiting an answer included
+   * (`collaboration.state` `WAIT`); `[]` when they work in none. `null` when the SDK holds no sign-in answer: a
+   * token given in the configuration or to `use()`, or a second factor still awaited — `client.account.get()` reads them
+   */
+  organizations: UserOrganization[] | null
 }
 
 // ─── Shared ───────────────────────────────────────────────────────────────────

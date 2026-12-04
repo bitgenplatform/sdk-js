@@ -1,6 +1,6 @@
 import { BitgenError } from './error.js'
 import type { HttpMethod } from './http.js'
-import type { AuthSession, BitgenConfig } from './types/index.js'
+import type { AuthSession, BitgenConfig, UserOrganization } from './types/index.js'
 
 /** Where a session is opened, completed and closed */
 const LOGIN_PATH = '/account/login'
@@ -32,6 +32,8 @@ export interface Credentials {
 /** What the API answers to a sign-in, and to an activation that opens a session: the account with its session, or the token the second factor completes */
 export interface LoginAnswer {
   uuid?: string
+  /** The organizations of the user — `null` when they work in none */
+  organizations?: UserOrganization[] | null
   token?: string
   checker?: string
   session?: {
@@ -60,7 +62,13 @@ export function readSession(answer: LoginAnswer | undefined): AuthSession | null
     endAt: tfaPending ? null : session?.sessionEndAt ?? null,
     rememberMe: !tfaPending && session?.rememberMe === true,
     isTfaRequired: tfaPending,
+    organizations: tfaPending ? null : organizationsOf(answer),
   }
+}
+
+/** The organizations an answer carries — `[]` when the API answered `null` (the user works in none) or nothing */
+export function organizationsOf(answer: { organizations?: UserOrganization[] | null } | undefined): UserOrganization[] {
+  return Array.isArray(answer?.organizations) ? answer.organizations : []
 }
 
 /** A key, sent as is on every request */
@@ -97,6 +105,7 @@ export class SessionCredentials implements Credentials {
   private user: string | null = null
   private startAt: number | null = null
   private endAt: number | null = null
+  private organizations: UserOrganization[] | null = null
   private rememberMe = false
   private tfaPending = false
   /**
@@ -261,6 +270,7 @@ export class SessionCredentials implements Credentials {
     this.startAt = read.startAt
     this.endAt = read.endAt
     this.rememberMe = read.rememberMe
+    this.organizations = read.organizations
     const length = lengthOf(this.startAt, this.endAt)
     this.expiresAt = length === null ? null : Date.now() / 1000 + length - EARLY_RENEWAL
     return this.snapshot()
@@ -274,6 +284,7 @@ export class SessionCredentials implements Credentials {
     this.expiresAt = null
     this.rememberMe = false
     this.tfaPending = false
+    this.organizations = null
   }
 
   private snapshot(): AuthSession {
@@ -284,6 +295,7 @@ export class SessionCredentials implements Credentials {
       endAt: this.endAt,
       rememberMe: this.rememberMe,
       isTfaRequired: this.tfaPending,
+      organizations: this.organizations,
     }
   }
 }

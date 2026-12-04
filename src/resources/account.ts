@@ -1,4 +1,4 @@
-import { readSession, type LoginAnswer } from '../auth.js'
+import { organizationsOf, readSession, type LoginAnswer } from '../auth.js'
 import type { HttpClient } from '../http.js'
 import type {
   AccountAddressParams,
@@ -30,10 +30,14 @@ const REGISTER_PATH = '/account/register'
 export class AccountResource {
   constructor(private readonly http: HttpClient) {}
 
-  /** The whole account: identity file, organizations with their links, settings, security, session in use */
+  /**
+   * The whole account: identity file, organizations with their links, settings, security, session in use. Goes with
+   * or without a scope: it is where a session carried from a token finds the organizations to choose from.
+   */
   async get(): Promise<Me> {
     this.http.requireSession('client.account.get()')
-    return await this.http.get('/account')
+    const me = await this.http.request<Me>('/account', { unscoped: true })
+    return { ...me, organizations: organizationsOf(me) }
   }
 
   /** Settings of the account — a field left out keeps its value */

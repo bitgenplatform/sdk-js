@@ -17,10 +17,20 @@ const now = () => Math.floor(Date.now() / 1000)
  * An account as the API answers it to a sign-in: the user, and the session to carry. `length` is how long the API
  * gives it, in seconds — what the SDK counts from, rather than the epoch of its end.
  */
-const account = (token, length = 3600, rememberMe = false) => ({
+const account = (token, length = 3600, rememberMe = false, organizations = ORGANIZATIONS) => ({
   uuid: 'user-uuid',
+  organizations,
   session: { accessToken: token, sessionStartAt: now(), sessionEndAt: now() + length, rememberMe },
 })
+
+/** The organizations of the user, as a sign-in answers them: one they work in, and an invitation awaiting an answer */
+const ORGANIZATIONS = [
+  { uuid: 'org-a', state: 'ENABLED', name: 'ACME', collaboration: { uuid: 'collab-a', state: 'ENABLED', roles: ['ROLE_ADMIN'] } },
+  { uuid: 'org-b', state: 'ENABLED', name: 'Globex', collaboration: { uuid: 'collab-b', state: 'WAIT', roles: ['ROLE_EMPLOYEE'] } },
+]
+
+/** What a call that needs an organization answers, before any request, while a session client has none */
+const NO_SCOPE = { name: 'TypeError', message: 'This call needs a scope: call client.useScope() with one of the organizations of the session, or give scope in the configuration' }
 
 let api
 /** Tokens the mock API accepts, newest last — a request carrying another one is refused like the API does */
@@ -284,7 +294,7 @@ test('a clock far off does not renew on every call', async () => {
 
 test('a token given in the configuration is sent as is and never renewed', async () => {
   const client = new Probe({ scope: 'org-uuid', token: TOKEN, host: '127.0.0.1', port: api.port, isSsl: false })
-  assert.deepEqual(client.auth.session(), { user: null, token: TOKEN, startAt: null, endAt: null, rememberMe: false, isTfaRequired: false })
+  assert.deepEqual(client.auth.session(), { user: null, token: TOKEN, startAt: null, endAt: null, rememberMe: false, isTfaRequired: false, organizations: null })
 
   accepted = [TOKEN]
   await client.core.list()
@@ -302,7 +312,7 @@ test('an account with a second factor authenticates nothing until the code is gi
   const client = signingIn()
 
   const pending = await client.auth.login()
-  assert.deepEqual(pending, { user: null, token: TFA_TOKEN, startAt: null, endAt: null, rememberMe: false, isTfaRequired: true })
+  assert.deepEqual(pending, { user: null, token: TFA_TOKEN, startAt: null, endAt: null, rememberMe: false, isTfaRequired: true, organizations: null })
   await rejectsWith(() => client.core.list(), 0, 'tfa_required')
   assert.deepEqual(paths(), ['POST /account/login'])
 
@@ -548,7 +558,7 @@ test('use() forgets the user and the bounds of the session held', async () => {
   const carried = client.auth.use(NEXT_TOKEN)
 
   assert.deepEqual(carried, {
-    user: null, token: NEXT_TOKEN, startAt: null, endAt: null, rememberMe: false, isTfaRequired: false,
+    user: null, token: NEXT_TOKEN, startAt: null, endAt: null, rememberMe: false, isTfaRequired: false, organizations: null,
   })
 })
 
@@ -563,4 +573,80 @@ test('use() refuses a token that could not travel in a header', () => {
     () => client.auth.use('tok\r\nInjected: yes'),
     { name: 'TypeError', message: 'token contains invalid characters (printable ASCII expected)' },
   )
+})
+
+// ─── Scope chosen after signing in ───────────────────────────────────────────
+
+test('a key always names its organization, a session may go without one — never an empty one', () => {
+  const where = { host: '127.0.0.1', port: api.port, isSsl: false }
+  assert.throws(() => new Probe({ apiKey: 'k', ...where }), { name: 'TypeError', message: 'BitgenConfig.scope must be a non-empty string' })
+  assert.doesNotThrow(() => new Probe({ login: 'user@example.com', password: 'p', ...where }))
+  assert.doesNotThrow(() => new Probe({ token: TOKEN, ...where }))
+  assert.throws(() => signingIn({ scope: '' }), { name: 'TypeError', message: 'BitgenConfig.scope must be a non-empty string' })
+  assert.throws(() => signingIn({ scope: ' ' }), { name: 'TypeError', message: 'BitgenConfig.scope must be a non-empty string' })
+})
+
+test('without a scope: signing in answers the organizations, a call that needs one is refused before any request', async () => {
+  const client = signingIn({ scope: undefined })
+
+  // refused before the lazy sign-in: not even the sign-in leaves
+  await assert.rejects(() => client.core.list(), NO_SCOPE)
+  assert.deepEqual(paths(), [])
+
+  const session = await client.auth.login()
+  assert.deepEqual(session.organizations, ORGANIZATIONS)
+  assert.deepEqual(paths(), ['POST /account/login'])
+  assert.equal(api.seen[0].headers['bitgen-scope'], undefined)
+
+  // signed in, still no organization chosen: refused, nothing sent — the same refusal where the scope is a path
+  // segment or a field of the body
+  await assert.rejects(() => client.core.list(), NO_SCOPE)
+  await assert.rejects(() => client.apikeys.list(), NO_SCOPE)
+  await assert.rejects(() => client.webhooks.subscribe('a-webhook-type'), NO_SCOPE)
+  assert.deepEqual(paths(), ['POST /account/login'])
+
+  // one organization the user works in: the application takes it
+  client.useScope(session.organizations[0].uuid)
+  await client.core.list()
+  assert.equal(api.last().headers['bitgen-scope'], 'org-a')
+  assert.equal(api.last().headers.authorization, `Bearer ${TOKEN}`)
+})
+
+test('without a scope: the second factor and the sign-out go through, the header left out', async () => {
+  answer = { token: TFA_TOKEN, checker: 'tfa', isAuth: false }
+  const client = signingIn({ scope: undefined })
+
+  assert.equal((await client.auth.login()).organizations, null)
+  const session = await client.auth.tfa('123456')
+  assert.deepEqual(session.organizations, ORGANIZATIONS)
+  await client.auth.logout()
+
+  assert.deepEqual(paths(), ['POST /account/login', 'PATCH /account/login', 'DELETE /account/login/logout'])
+  assert.ok(api.seen.every((request) => request.headers['bitgen-scope'] === undefined))
+  assert.equal(client.auth.session(), null)
+})
+
+test('the organizations stay with the session: a second login(), session(), and a renewal brings the new ones', async () => {
+  const client = signingIn()
+  await client.auth.login()
+  assert.deepEqual((await client.auth.login()).organizations, ORGANIZATIONS)
+  assert.deepEqual(client.auth.session().organizations, ORGANIZATIONS)
+  assert.deepEqual(paths(), ['POST /account/login'])
+
+  // the session is refused: the SDK signs in again, and the answer of that sign-in is what it holds
+  const only = [ORGANIZATIONS[0]]
+  answer = account(NEXT_TOKEN, 3600, false, only)
+  accepted = []
+  await client.core.list()
+  assert.deepEqual(client.auth.session().organizations, only)
+})
+
+test('a user who works nowhere: null from the API, or nothing at all, reads as no organization', async () => {
+  const without = account(TOKEN)
+  delete without.organizations
+  for (const signIn of [account(TOKEN, 3600, false, null), without]) {
+    answer = signIn
+    const client = signingIn({ scope: undefined })
+    assert.deepEqual((await client.auth.login()).organizations, [])
+  }
 })

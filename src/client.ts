@@ -87,7 +87,10 @@ export class BitgenClient {
     this.hub = new HubResource(this.http)
   }
 
-  /** Work in another organization from now on — its uuid replaces the `scope` of the configuration, the credentials stay */
+  /**
+   * Work in this organization from now on — its uuid replaces the `scope` of the configuration, the credentials stay.
+   * With a session, it is how the organization chosen among the `organizations` of the sign-in is given.
+   */
   useScope(scope: string): void {
     this.http.useScope(scope)
   }
