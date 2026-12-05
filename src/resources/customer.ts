@@ -1,3 +1,4 @@
+import { CollaborationRole } from '../constants.js'
 import type { HttpClient } from '../http.js'
 import type {
   Account,
@@ -12,7 +13,18 @@ import type {
   UpdateCustomerParams,
   UserRef,
 } from '../types/index.js'
-import { pathSegment, resolveUuid } from '../utils.js'
+import { pathSegment, requireText, resolveUuid } from '../utils.js'
+
+/** The roles `create` gives: the plain customer, then the collaborators up to the administrator */
+const ROLES: readonly string[] = [
+  CollaborationRole.USER,
+  CollaborationRole.EMPLOYEE,
+  CollaborationRole.DEV,
+  CollaborationRole.RESPONSIBLE,
+  CollaborationRole.COMPLIANCE,
+  CollaborationRole.COMPLIANCE_ADMIN,
+  CollaborationRole.ADMIN,
+]
 
 /**
  * `/customer`, `/account` — permissions `customer.write`, `customer.read`, `account.read`, `account.write`.
@@ -22,14 +34,25 @@ export class CustomerResource {
   constructor(private readonly http: HttpClient) {}
 
   /**
-   * Create a customer of the key's organization — or attach an existing, KYC-validated account to it.
-   * By default an activation email is sent: the customer stays `CREATED` and invisible to the financial
-   * routes (bank, custody, trading, staking) until they activate (`account.needActivation: false` skips it).
+   * Create a customer of the organization — or, with `group.role`, a collaborator — or invite an existing,
+   * KYC-validated account to it. By default an activation email is sent: the account stays `CREATED` and invisible
+   * to the financial routes (bank, custody, trading, staking) until they activate (`account.needActivation: false`
+   * skips it).
    */
   async create(params: CreateCustomerParams): Promise<Created> {
     const { group, ...rest } = params
-    // Only `manager` is taken from the caller: the organization is always the scope, and no role is ever sent (the API takes ROLE_USER)
-    return await this.http.post('/customer', { ...rest, group: { manager: group?.manager, organization: this.http.scope } })
+    const manager = group?.manager
+    const role = group?.role
+    if (manager !== undefined) {
+      requireText(manager, 'group.manager')
+    } else if (!this.http.hasSession()) {
+      throw new TypeError('group.manager is required with an API key: the uuid of the collaborator who follows the person')
+    }
+    if (role !== undefined && !ROLES.includes(role)) {
+      throw new TypeError(`group.role must be ${ROLES.slice(0, -1).join(', ')} or ${ROLES[ROLES.length - 1]}`)
+    }
+    // The organization is always the scope: a caller never picks another one
+    return await this.http.post('/customer', { ...rest, group: { manager, role, organization: this.http.scope } })
   }
 
   /** List the organization's customers (a freshly created one appears as `CREATED`) */

@@ -92,6 +92,9 @@ const legacySetup: CustomerSetup = { ...setup, choosenOrganization: 'something-e
 const category: string = setup.choosenOrganization
 const isB2b: boolean = setup.choosenOrganization === OrganizationCategory.B2B && legacySetup.choosenOrganization !== OrganizationCategory.B2B
 export const created = (): Promise<Created> => client.customer.create(createParams)
+// a collaborator, by its role; with a session, no group at all
+export const collaboratorParams: CreateCustomerParams = { account: { email: 'ada@acme.fr' }, group: { manager: 'MANAGER_UUID', role: CollaborationRole.EMPLOYEE } }
+export const bySession: CreateCustomerParams = { account: { email: 'ada@acme.fr' } }
 export const customers = (): Promise<Page<Customer>> => client.customer.list({ offset: 0, limit: 50, includeClosed: true })
 export const account = (): Promise<Account> => client.customer.get({ uuid: 'u' })
 export const updated = (): Promise<void> => client.customer.update('jean@valjean.fr', updateParams)
@@ -267,10 +270,12 @@ export function typeProbes(): void {
   client.http
   // @ts-expect-error missing fields
   const partial: Asset = { uuid: 'u' }
-  // @ts-expect-error manager is required
-  const noManager: CreateCustomerParams = { account: { email: 'a@b.c' }, group: {} }
-  // @ts-expect-error group only carries the manager: no organization, no role
-  const withRole: CreateCustomerParams = { account: { email: 'a@b.c' }, group: { manager: 'm', role: 'ROLE_USER' } }
+  // @ts-expect-error group carries the manager and the role: no organization
+  const otherOrganization: CreateCustomerParams = { account: { email: 'a@b.c' }, group: { manager: 'm', organization: 'o' } }
+  // @ts-expect-error ROLE_OWNER is not a role create gives
+  const owner: CreateCustomerParams = { account: { email: 'a@b.c' }, group: { manager: 'm', role: 'ROLE_OWNER' } }
+  // @ts-expect-error ROLE_APP is not a role create gives
+  const app: CreateCustomerParams = { account: { email: 'a@b.c' }, group: { manager: 'm', role: CollaborationRole.APP } }
   // @ts-expect-error BUSINESS is reserved to platform administrators: only CUSTOMER or B2B
   const business: CreateCustomerParams = { account: { email: 'a@b.c' }, group: { manager: 'm' }, organization: 'BUSINESS' }
   // @ts-expect-error ES is no longer a Locale: FR or EN
@@ -313,7 +318,7 @@ export function typeProbes(): void {
   const noProvider: StakeParams = { asset: 'eth', amount: '1' }
   // @ts-expect-error secret is required
   const noSecret: VerifyInput = { rawBody: '{}', headers: {} }
-  console.log(bad, badType, partial, noManager, withRole, business, spanish, extra, wrongForm, noAmount, allOp, noTarget, mixedRule, upperDirection, noAsset, walletAsAsset, notACustomer, badCoreType, lowerDirection, lowerKind, noProvider, noSecret, legacySetup)
+  console.log(bad, badType, partial, otherOrganization, owner, app, business, spanish, extra, wrongForm, noAmount, allOp, noTarget, mixedRule, upperDirection, noAsset, walletAsAsset, notACustomer, badCoreType, lowerDirection, lowerKind, noProvider, noSecret, legacySetup)
 }
 
 // ─── Account, organizations, collaborators, invitations ──────────────────────

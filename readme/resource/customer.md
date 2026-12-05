@@ -10,7 +10,7 @@ Examples use `client`, a configured `BitgenClient` ([Configuration](../configura
 
 | Method | What it does | Returns |
 |---|---|---|
-| `create(params)` | Creates a customer in your organization and sends them the activation email | `Created` |
+| `create(params)` | Creates a customer — or, with a role, a collaborator — in your organization, and sends them the activation email | `Created` |
 | `list(params?)` | Lists the customers of your organization | `Page<Customer>` |
 | `get(user)` | Reads one account: identity files, details, settings | `Account` |
 | `update(user, params)` | Updates the settings a key may write: theme, locale, notifications | `void` |
@@ -36,7 +36,8 @@ client.customer.create(params: CreateCustomerParams): Promise<Created>
 | `params.account.needActivation` | `boolean` | Default `true`: BITGEN emails the customer an activation link and the account stays `CustomerState.CREATED` (the bank, custody, trading and staking resources refuse it) until they activate. `false`: the account is usable right away and BITGEN sends no email — for an organization that handles activation and notifications with its own system, or through webhooks |
 | `params.account.notify` | `boolean` | Default `true`: the customer receives BITGEN's emails (newsletter). `false`: none |
 | `params.account.canLogin` | `boolean` | Default `true`: the customer may sign in to the BITGEN web application. `false`: they cannot, and the activation answers only their `uuid` instead of a session |
-| `params.group.manager` | `string` | uuid of the collaborator of your organization who follows this customer — required; the customer is created in your organization |
+| `params.group.manager` | `string` | uuid of the collaborator of your organization who follows the person — required with an API key, refused before any request (`TypeError`) when missing or empty. With a session, the person signed in follows them and this value is not read — BITGEN's administrators excepted. The person is created in your organization |
+| `params.group.role` | `CollaborationRole` | `CollaborationRole.USER` (default): a customer. `EMPLOYEE`, `DEV`, `RESPONSIBLE`, `COMPLIANCE`, `COMPLIANCE_ADMIN` or `ADMIN` make the person a collaborator, see below. Any other value is refused before any request (`TypeError`) |
 | `params.locale` | `Locale` | `Locale.FR` (default) or `Locale.EN` |
 | `params.organization` | `OrganizationCategory` | Category: `OrganizationCategory.CUSTOMER` (default) or `OrganizationCategory.B2B` — `B2B` also opens a KYB file |
 
@@ -64,7 +65,20 @@ const { uuid } = await client.customer.create({
 
 With `needActivation: false` the account is usable right away and BITGEN sends no activation email — for an organization that handles activation and notifications with its own system, or through webhooks ([Webhooks](webhooks.md)); with `notify: false` the customer receives no BITGEN email at all.
 
-When the email already belongs to an active account whose KYC is validated, that account is **invited** to your organization instead of being created: a pending collaboration appears, a `customer.invitation.create` webhook is sent, and the attachment only takes effect once the person accepts. This holds whatever role you ask for. An active account without a validated KYC cannot be invited (`412 user_not_attachable`), a person who is already a **customer** of another organization is refused (`409 user_already_assigned`) — being an employee elsewhere does not block anything — and so is an account still being created, for 14 days (`409 account_unavailable`).
+When the email already belongs to an active account whose KYC is validated, that account is **invited** to your organization instead of being created: a pending collaboration appears, a `customer.invitation.create` webhook is sent, and the attachment only takes effect once the person accepts. This holds whatever role you ask for. An active account without a validated KYC cannot be invited (`412 user_not_attachable`), a person who is already a **customer** of another organization cannot be invited as a customer (`409 user_already_assigned`) — being an employee elsewhere does not block anything —, a person already linked to your organization answers `409 collaboration_exists`, and an account still being created is refused for 14 days (`409 account_unavailable`).
+
+With a role above `CollaborationRole.USER`, the person becomes a **collaborator** of your organization rather than a customer: `client.collaborator.list()` lists them, `client.customer.list()` does not.
+
+```ts
+import { CollaborationRole } from '@bitgen/sdk'
+
+const colleague = await client.customer.create({
+  account: { email: 'ada@acme.fr', firstname: 'Ada' },
+  group: { manager: 'MANAGER_UUID', role: CollaborationRole.EMPLOYEE },
+})
+```
+
+The role is given only if the manager holds it, or a higher one: otherwise the person is created — or invited — as a customer, without an error. With a session, the manager is the person signed in, and a role above their own is refused (`403 forbidden_role_above_editor`) — BITGEN's administrators excepted. A role above `CollaborationRole.USER` takes a seat in the user quota of your plan (`426 users_quota_exceeded` when none is left); the customer quota of your plan is checked too, for a collaborator as for a customer (`426 quota_exceeded`).
 
 ## List
 
@@ -270,7 +284,8 @@ In addition to the [common errors](../errors.md#common-errors):
 |---|---|---|
 | `400` | `invalid_fin` | `account.fin` (tax identification number) is longer than 100 characters, or not a scalar |
 | `400` | `required_index_missing::address` | `address`: the account has none yet, and `address` is missing |
-| `403` | `missing_group_organization_or_manager` | `group.manager` is missing |
+| `403` | `manager_not_in_scope` | `create`, with an API key: the manager is not an active collaborator of your organization |
+| `403` | `forbidden_role_above_editor` | `create`, with a session: the role is above the one of the person signed in |
 | `403` | `cannot_target_self` | `freeze`, `unfreeze`: the account is the caller's own |
 | `403` | `forbidden_role` | `collaborations`, `address`, with a session: the person holds no role above this customer in your organization |
 | `403` | `identity_not_verified` | `collaborations`, `address`, with a session: the identity file of the person is not validated, and your organization asks for it |
@@ -281,10 +296,16 @@ In addition to the [common errors](../errors.md#common-errors):
 | `404` | `unknown_address` | `address`: that address does not belong to the account |
 | `409` | `user_already_assigned` | The person is already a **customer** of another organization. Being an employee elsewhere does not block anything: only the customer role is exclusive |
 | `409` | `account_unavailable` | The email belongs to an account still being created (less than 14 days ago) |
+| `409` | `collaboration_exists` | `create`: the email belongs to a person already linked to your organization |
 | `412` | `user_not_attachable` | The email belongs to an active account without a validated KYC |
 | `417` | `missing_address_identifier` | `address`: `address` alone on an account that has an address already, or none of `address`, `uuid` and `main` |
 | `422` | `invalid_include_closed` | `includeClosed` is not a boolean value |
 | `422` | `invalid_include_revoked` | `includeRevoked` is neither `true` nor `false` |
+| `423` | `collaboration_lock_unavailable` | `create`: another call is writing the links of this person — send it again |
+| `426` | `subscription_required` | `create`: your organization has no active subscription |
+| `426` | `quota_feature_missing` | `create`: the plan of your organization carries no customer quota |
+| `426` | `quota_exceeded` | `create`: the customer quota of your plan is reached |
+| `426` | `users_quota_exceeded` | `create`, with a role above the customer one: the user quota of your plan has no seat left |
 
 ## Related
 

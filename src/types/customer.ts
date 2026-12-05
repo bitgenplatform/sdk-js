@@ -1,5 +1,5 @@
 export type { Locale, CustomerState, IdentityState, IdentityMode, OrganizationCategory } from '../constants.js'
-import type { Locale, CustomerState, IdentityState, IdentityMode, OrganizationCategory } from '../constants.js'
+import type { CollaborationRole, Locale, CustomerState, IdentityState, IdentityMode, OrganizationCategory } from '../constants.js'
 
 /** A decision on a step, by the compliance of the organization or by the automatic check of the provider */
 export interface IdentityReview {
@@ -195,8 +195,20 @@ export interface CreateCustomerParams {
      */
     canLogin?: boolean
   }
-  /** `manager` = uuid of the collaborator of the organization who follows this customer — the customer is created in the key's organization */
-  group: { manager: string }
+  /** The person is created in the organization of the scope */
+  group?: {
+    /**
+     * The uuid of the collaborator of the organization who follows the person — required with an API key. With a
+     * session, the person signed in follows them and this value is not read — BITGEN's administrators excepted.
+     */
+    manager?: string
+    /**
+     * Default `CollaborationRole.USER`, a customer. A higher role makes the person a collaborator: `EMPLOYEE`, `DEV`,
+     * `RESPONSIBLE`, `COMPLIANCE`, `COMPLIANCE_ADMIN` or `ADMIN`. It is given only if the manager holds it, or a higher
+     * one: otherwise the person is created as a customer, without an error.
+     */
+    role?: Exclude<CollaborationRole, 'ROLE_APP' | 'ROLE_OWNER'>
+  }
   /** Default `FR` */
   locale?: Locale
   /** Category, default `OrganizationCategory.CUSTOMER` — `B2B` also opens a KYB file */

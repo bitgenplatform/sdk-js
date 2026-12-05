@@ -1,7 +1,7 @@
 // `client.customer` smoke tests against the mock API (contract § 4, its compliance calls included).
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { Locale, OrganizationCategory } from '../../dist/esm/index.js'
+import { CollaborationRole, Locale, OrganizationCategory } from '../../dist/esm/index.js'
 import { startMockApi, clientFor, error, rejectsWith } from './mock-server.js'
 
 const UUID = '0f8c3a1e-7b2d-4e5f-9a6b-1c2d3e4f5a6b'
@@ -82,17 +82,55 @@ test('customer.create → POST /customer, exact body, organization defaults to t
   assert.equal(api.last().method, 'POST')
   assert.equal(api.last().url, '/customer')
   assert.deepEqual(api.lastBody(), { account: { email: 'jean@valjean.fr', firstname: 'Jean' }, group: { manager: 'manager-uuid', organization: 'org-uuid' }, locale: 'FR' })
-  // a JS caller cannot pick another organization nor a role: only `manager` is taken, the scope is always sent, `role` never is
-  await client.customer.create({ account: { email: 'a@b.c' }, group: { organization: 'other-org', manager: 'm', role: 'ROLE_OWNER' }, organization: OrganizationCategory.B2B })
+  // a JS caller cannot pick another organization: the scope is always sent; no role given, none sent
+  await client.customer.create({ account: { email: 'a@b.c' }, group: { organization: 'other-org', manager: 'm' }, organization: OrganizationCategory.B2B })
   assert.deepEqual(api.lastBody(), { account: { email: 'a@b.c' }, group: { manager: 'm', organization: 'org-uuid' }, organization: 'B2B' })
   assert.ok(!('role' in api.lastBody().group))
   assert.deepEqual(params.group, { manager: 'manager-uuid' })
-  // JS caller without group: the API's own error is returned, not a local TypeError
-  await client.customer.create({ account: { email: 'a@b.c' } })
-  assert.deepEqual(api.lastBody(), { account: { email: 'a@b.c' }, group: { organization: 'org-uuid' } })
   // needActivation / notify travel in `account` as given (false is sent, not dropped)
   await client.customer.create({ account: { email: 'a@b.c', needActivation: false, notify: false }, group: { manager: 'm' } })
   assert.deepEqual(api.lastBody(), { account: { email: 'a@b.c', needActivation: false, notify: false }, group: { manager: 'm', organization: 'org-uuid' } })
+})
+
+test('customer.create sends group.role as given, each role create may give', async () => {
+  const roles = ['ROLE_USER', 'ROLE_EMPLOYEE', 'ROLE_DEV', 'ROLE_RESPONSIBLE', 'ROLE_COMPLIANCE', 'ROLE_COMPLIANCE_ADMIN', 'ROLE_ADMIN']
+  for (const role of roles) {
+    await client.customer.create({ account: { email: 'a@b.c' }, group: { manager: 'm', role } })
+    assert.deepEqual(api.lastBody(), { account: { email: 'a@b.c' }, group: { manager: 'm', role, organization: 'org-uuid' } })
+  }
+  await client.customer.create({ account: { email: 'a@b.c' }, group: { manager: 'm', role: CollaborationRole.EMPLOYEE } })
+  assert.equal(api.lastBody().group.role, 'ROLE_EMPLOYEE')
+})
+
+test('customer.create refuses a role create does not give, before any request', async () => {
+  const before = api.seen.length
+  const refused = { name: 'TypeError', message: 'group.role must be ROLE_USER, ROLE_EMPLOYEE, ROLE_DEV, ROLE_RESPONSIBLE, ROLE_COMPLIANCE, ROLE_COMPLIANCE_ADMIN or ROLE_ADMIN' }
+  for (const role of ['ROLE_APP', 'ROLE_OWNER', 'ROLE_SUPER_ADMIN', 'role_admin', 'ADMIN', '', 5, null]) {
+    await assert.rejects(() => client.customer.create({ account: { email: 'a@b.c' }, group: { manager: 'm', role } }), refused)
+    await assert.rejects(() => session.customer.create({ account: { email: 'a@b.c' }, group: { role } }), refused)
+  }
+  assert.equal(api.seen.length, before)
+})
+
+test('customer.create: the manager is required with a key, optional with a session', async () => {
+  const before = api.seen.length
+  const required = { name: 'TypeError', message: 'group.manager is required with an API key: the uuid of the collaborator who follows the person' }
+  await assert.rejects(() => client.customer.create({ account: { email: 'a@b.c' } }), required)
+  await assert.rejects(() => client.customer.create({ account: { email: 'a@b.c' }, group: {} }), required)
+  await assert.rejects(() => client.customer.create({ account: { email: 'a@b.c' }, group: { role: CollaborationRole.ADMIN } }), required)
+  const blank = { name: 'TypeError', message: 'group.manager must be a non-empty string' }
+  for (const manager of ['', '   ', 5, null]) {
+    await assert.rejects(() => client.customer.create({ account: { email: 'a@b.c' }, group: { manager } }), blank)
+    await assert.rejects(() => session.customer.create({ account: { email: 'a@b.c' }, group: { manager } }), blank)
+  }
+  assert.equal(api.seen.length, before)
+  // with a session, the person signed in follows the customer: no manager is sent
+  await session.customer.create({ account: { email: 'a@b.c' } })
+  assert.deepEqual(api.lastBody(), { account: { email: 'a@b.c' }, group: { organization: 'org-uuid' } })
+  await session.customer.create({ account: { email: 'a@b.c' }, group: { role: CollaborationRole.COMPLIANCE } })
+  assert.deepEqual(api.lastBody(), { account: { email: 'a@b.c' }, group: { role: 'ROLE_COMPLIANCE', organization: 'org-uuid' } })
+  await session.customer.create({ account: { email: 'a@b.c' }, group: { manager: 'm' } })
+  assert.deepEqual(api.lastBody(), { account: { email: 'a@b.c' }, group: { manager: 'm', organization: 'org-uuid' } })
 })
 
 test('customer.list → GET /customer with the query', async () => {
