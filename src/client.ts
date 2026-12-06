@@ -13,6 +13,7 @@ import { CustomerResource } from './resources/customer.js'
 import { DashboardResource } from './resources/dashboard.js'
 import { InvoiceResource } from './resources/invoice.js'
 import { AlertResource } from './resources/alert.js'
+import { RuleResource } from './resources/rule.js'
 import { HubResource } from './resources/hub.js'
 import { ExtensionResource } from './resources/extension.js'
 import { IdentityResource } from './resources/identity.js'
@@ -57,6 +58,7 @@ export class BitgenClient {
   readonly invoice: InvoiceResource
   readonly alert: AlertResource
   readonly hub: HubResource
+  readonly rule: RuleResource
 
   constructor(config: BitgenConfig) {
     this.http = new HttpClient(config)
@@ -85,6 +87,7 @@ export class BitgenClient {
     this.invoice = new InvoiceResource(this.http)
     this.alert = new AlertResource(this.http)
     this.hub = new HubResource(this.http)
+    this.rule = new RuleResource(this.http)
   }
 
   /**

@@ -6,7 +6,7 @@ import {
   AlertSeverity, AlertState, AlertType, ApikeyDuration, ApikeyState, AssetState, InvoiceState, BankDirection, CoreState, CoreType, CustomerState, IdentityMode, IdentityState, Locale, OrderSide, OrderState,
   OrganizationCategory, StakingMovementKind, StakingMovementState, StakingPositionState, SubscriberState, TradingDirection, TransactionDirection, TransactionSource,
   TransactionState, WalletState, WalletType, WebhookEventName,
-  CollaborationRole, CollaborationState, InvitationAction, OrganizationMode, TfaMode,
+  CollaborationRole, CollaborationState, InvitationAction, OrganizationMode, TfaMode, RuleState,
 } from '@bitgen/sdk'
 import type {
   BitgenConfig, BitgenEnv, UserRef, BitgenErrorBody, History, Page, AssetTicker, AssetRef, AssetInput, Created,
@@ -19,6 +19,7 @@ import type {
   StakingMovement, StakingPosition, CoreRef, StakingOperation, StakingPortfolio, StakeParams, StakingListParams, StakingAmountParams, StakingOperationsParams, PageParams,
   WebhookEvent, WebhookSubscriptions, Subscriber, DeliveryLog, WebhookType, VerifyInput,
   Apikey, ApikeyLog, ApikeyListParams, CreatedApikey, Invoice, InvoiceData, InvoiceLine, InvoiceRef, Alert, AlertListParams, AlertInspection, AlertRef,
+  Rule, RuleOrganization, RuleRef, RuleListParams, CreateRuleParams, UpdateRuleParams, RuleImportFile, RuleImport,
   AuthSession,
   Me, MeSession, UpdateAccountParams, TfaParams, RegisterParams, ActivateParams,
   Organization, OrganizationListItem, UserOrganization, OrganizationRef, UpdateOrganizationParams,
@@ -255,6 +256,19 @@ export const lastEvent = async (): Promise<string | null> => (await inspection()
 export const closed = (): Promise<void> => client.alert.proceed(alertRef, 'Checked')
 export const reported = (): Promise<void> => client.alert.report(alertRef)
 export const confirmed = (): Promise<void> => client.alert.confirmDeclaration(alertRef, 'TRACFIN-REF')
+// rule: the filters, a new rule, a change of one field, an import of named and bare PDFs
+const ruleFilters: RuleListParams = { state: RuleState.ENABLED, pinned: true, offset: 0, limit: 50 }
+export const rules = (): Promise<Page<Rule>> => client.rule.list(ruleFilters)
+export const ruleHub = async (): Promise<string | null> => (await rules()).items[0]?.organization?.hub?.name ?? null
+const newRule: CreateRuleParams = { label: 'High-risk countries', content: 'Refuse…', weight: 150, kindAffinity: ['KYC', 'KYB'], state: RuleState.DISABLED, pinned: false }
+export const ruleCreated = async (): Promise<Rule> => client.rule.get(await client.rule.create(newRule))
+const ruleChange: UpdateRuleParams = { pinned: true }
+const ruleRef: RuleRef = 'RULE_UUID'
+export const rulePinned = (): Promise<void> => client.rule.update(ruleRef, ruleChange)
+const namedPdf: RuleImportFile = { name: 'policy.pdf', content: 'JVBERi0x' }
+export const ruleImport = async (): Promise<number> => (await client.rule.import([namedPdf, 'JVBERi0x'])).count
+const ruleOrganization: RuleOrganization = { uuid: 'o', hub: null, name: 'ACME' }
+const pendingRule: Rule['state'] = RuleState.PENDING
 const customerState: Customer['state'] = CustomerState.CREATED
 const locale: Locale = updateParams.locale ?? Locale.FR
 
@@ -404,7 +418,13 @@ if (Number('0')) {
   const tokenOfMe: string = me.session.accessToken
   // @ts-expect-error a wallet is not a link
   const walletAsLink: CollaborationRef = newWallet
-  console.log(opened, noRoles, tokenOfMe, walletAsLink)
+  // @ts-expect-error a rule is listed ENABLED or DISABLED, never PENDING
+  const pendingFilter: RuleListParams = { state: RuleState.PENDING }
+  // @ts-expect-error content is required
+  const noContent: CreateRuleParams = { label: 'l' }
+  // @ts-expect-error the kinds are an array
+  const commaKinds: UpdateRuleParams = { kindAffinity: 'KYC,KYB' }
+  console.log(opened, noRoles, tokenOfMe, walletAsLink, pendingFilter, noContent, commaKinds)
 }
 
 console.log(JSON.stringify({
@@ -436,5 +456,6 @@ console.log(JSON.stringify({
   constants: [coreType, rawCoreType, lowercase, eventName, anyEventName, values.length, assetInputs.length, Object.isFrozen(CoreType), Object.keys(WebhookEventName).length, category, isB2b, apikeyFull.state === ApikeyState.REVOKED, subscriber.state],
   account: [me.organizations.length, meAsUser === me, meSession.rememberMe, tfaSecret, Object.keys(accountSettings).length, tfaParams.mode, registerParams.locale ?? null, activateParams.code ?? null],
   organizations: [organizationRefs.length, listedOrganization.address, userOrganization.collaboration.state, newMode.mode],
+  rules: [ruleOrganization.name, pendingRule],
   collaborators: [collaborationRefs.length, collaboration.roles[0], collaborator.login, scopePerson.isAvailable, addCollaborator.roles.length, collaboratorFilters.strict, invitationAction],
 }))

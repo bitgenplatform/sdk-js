@@ -313,6 +313,18 @@ export type {
 } from './alert.js'
 
 export type {
+  RuleState,
+  Rule,
+  RuleOrganization,
+  RuleRef,
+  RuleListParams,
+  CreateRuleParams,
+  UpdateRuleParams,
+  RuleImportFile,
+  RuleImport,
+} from './rule.js'
+
+export type {
   StakingMovementState,
   StakingMovementKind,
   StakingPositionState,

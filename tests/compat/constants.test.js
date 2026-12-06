@@ -58,6 +58,7 @@ const EXPECTED = {
   OrderSide: { BUY: 'BUY', SELL: 'SELL' },
   OrganizationCategory: { CUSTOMER: 'CUSTOMER', B2B: 'B2B' },
   OrganizationMode: { INDIVIDUAL: 'individual', PREMIUM: 'premium', ENTERPRISE: 'enterprise', ASSOCIATION: 'association' },
+  RuleState: { ENABLED: 'ENABLED', DISABLED: 'DISABLED', PENDING: 'PENDING' },
   OrderState: { REGISTERED: 'REGISTERED', TRANSFERRING: 'TRANSFERRING', DEPOSITED: 'DEPOSITED', EXECUTING: 'EXECUTING', FILLED: 'FILLED', DELIVERING: 'DELIVERING', DONE: 'DONE', PARKED: 'PARKED', FAILED: 'FAILED' },
   StakingMovementKind: { STAKE: 'STAKE', UNSTAKE: 'UNSTAKE', WITHDRAW: 'WITHDRAW', REWARD: 'REWARD' },
   StakingMovementState: { REQUESTED: 'REQUESTED', PENDING: 'PENDING', COMPLETED: 'COMPLETED', FAILED: 'FAILED', CANCELED: 'CANCELED' },
@@ -100,8 +101,8 @@ const EXPECTED = {
   },
 }
 
-test('the 61 constant objects (Env, Asset + 59 enumerated sets): exact keys and values, declaration order, frozen', () => {
-  assert.equal(Object.keys(EXPECTED).length, 61)
+test('the 62 constant objects (Env, Asset + 60 enumerated sets): exact keys and values, declaration order, frozen', () => {
+  assert.equal(Object.keys(EXPECTED).length, 62)
   for (const [name, expected] of Object.entries(EXPECTED)) {
     const actual = sdk[name]
     assert.ok(actual !== undefined, `${name} is exported`)

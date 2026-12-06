@@ -1,3 +1,13 @@
+## [1.2.6] - 2026-12-06
+
+### Added
+- `client.rule`, the compliance rules of the organization — the regulatory knowledge its analysis reads —, with a key or a session: `list({ state, pinned, offset, limit })`, the heaviest first; `get(rule)`; `create({ label, content, weight, kindAffinity, state, pinned })`; `update(rule, params)`, the fields given only — a switch of `state` or `pinned` alone; `import(files)`, which queues PDF documents — base64, a `data:` URI or `{ name, content }` — whose rules BITGEN extracts. Types `Rule`, `RuleOrganization`, `RuleRef`, `RuleListParams`, `CreateRuleParams`, `UpdateRuleParams`, `RuleImportFile`, `RuleImport`, the constant `RuleState`
+- Refused with a `TypeError` before any request: a label empty or longer than 150 characters, an empty content, a label and a content of more than 19 984 characters together — the most the analysis reads —, a weight that is not a whole number a 32-bit integer holds, a state other than `ENABLED` or `DISABLED`, an update with no field; for an import, no file or more than 10, an empty file, one larger than 5 MiB once decoded, a name empty, longer than 150 characters or given twice, and an import larger than the 20 MiB a request may carry
+- `list`, `create` and `import` send the organization of the scope
+
+### Changed
+- Documentation: [Compliance rules](readme/resource/rule.md); the `intelligence.read` and `intelligence.write` rights of [API keys](readme/resource/apikeys.md#rights) name what they open
+
 ## [1.2.5] - 2026-12-06
 
 ### Added

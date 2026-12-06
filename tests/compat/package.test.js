@@ -138,6 +138,7 @@ const TS_EXPECTED = {
   constants: ['STAKING', 'RAMP', 'buy', 'custody.sent', 'something.new', 17, 4, true, 35, 'B2B', true, true, 'ARCHIVED'],
   account: [1, true, false, 's', 3, 'ENABLED', 'FR', 'c'],
   organizations: [4, '1 rue', 'WAIT', 'premium'],
+  rules: ['ACME', 'PENDING'],
   collaborators: [3, 'ROLE_EMPLOYEE', 'a@b.c', true, 1, true, 'decline'],
 }
 

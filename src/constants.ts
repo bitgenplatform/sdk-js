@@ -459,6 +459,18 @@ export const OrganizationMode = Object.freeze({
 /** The values of `OrganizationMode` */
 export type OrganizationMode = (typeof OrganizationMode)[keyof typeof OrganizationMode]
 
+/**
+ * States of a compliance rule — `Rule.state`. `PENDING` is a rule an import is still extracting: listed, never read nor
+ * changed, and never a value to give — a rule is created and switched `ENABLED` or `DISABLED`.
+ */
+export const RuleState = Object.freeze({
+  ENABLED: 'ENABLED',
+  DISABLED: 'DISABLED',
+  PENDING: 'PENDING',
+} as const)
+/** The values of `RuleState` */
+export type RuleState = (typeof RuleState)[keyof typeof RuleState]
+
 export const StakingMovementKind = Object.freeze({
   STAKE: 'STAKE',
   UNSTAKE: 'UNSTAKE',

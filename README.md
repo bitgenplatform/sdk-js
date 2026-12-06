@@ -1,4 +1,4 @@
-# @bitgen/sdk — v1.2.5
+# @bitgen/sdk — v1.2.6
 
 Official Node.js SDK for the BITGEN API v4 — server-side, TypeScript, ESM and CommonJS, no runtime dependency.
 Install it with `npm install @bitgen/sdk` (Node.js 20 or later).
@@ -48,6 +48,7 @@ Resources, in the order of an integration:
 - [Invoices](readme/resource/invoice.md) — `client.invoice`
 - [Compliance alerts](readme/resource/alert.md) — `client.alert`
 - [Hubs](readme/resource/hub.md) — `client.hub`
+- [Compliance rules](readme/resource/rule.md) — `client.rule`
 
 ## License
 

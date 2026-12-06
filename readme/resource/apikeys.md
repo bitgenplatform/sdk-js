@@ -150,8 +150,8 @@ A key carries the rights given at its creation, by name, and each call checks on
 | `alert.read` | `alert.list` — the other methods of `alert` take a session | Owner, administrator |
 | `alert.write` | None with a key — `alert`: `report`, `confirmDeclaration` take the session of the compliance | Administrator |
 | `alert.admin` | None with a key — `alert`: `proceed`, `ignore`, `escalate`, `request` take the session of the compliance | Administrator |
-| `intelligence.read` | No method of the SDK | Owner, administrator |
-| `intelligence.write` | No method of the SDK | Administrator |
+| `intelligence.read` | [Compliance rules](rule.md): `rule.list`, `rule.get` | Owner, administrator |
+| `intelligence.write` | [Compliance rules](rule.md): `rule.create`, `rule.update`, `rule.import` | Administrator |
 | `intelligence.admin` | No call checks it today: it opens nothing | Administrator |
 | `staking.read` | `staking`: `list`, `movements`, `get`, `operations`, `portfolio` | Owner, administrator |
 | `staking.write` | `staking`: `stake`, `rewards`, `unstake` | Administrator |
