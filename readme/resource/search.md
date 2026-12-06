@@ -30,6 +30,7 @@ How every search answers:
 - the text is compared **without case**, anywhere in the field: `acme` finds `jane@acme.com`;
 - a text of a single character — or of spaces around one — answers an empty list: the API asks for two, the SDK sends what it is given;
 - **at most five matches per criterion**, in no set order, and no page to ask for the next ones: type more to narrow. A detailed search compares several fields and puts their matches together, without duplicates — up to ten, twenty for the organizations;
+- the people — customers, collaborators, accounts, and the links of the detailed search — are only those of the organization of the `scope`: the answer needs no filtering on it;
 - closed accounts, closed organizations and closed hubs are never answered.
 
 Only `organizations()`, `organizationsDetailed()`, `findOrganization()` and `collaboratorsDetailed()` take an API key. The other methods need a session, and a client built on a key is refused before any request is sent. With a key, the organizations answered are the one of the key only.

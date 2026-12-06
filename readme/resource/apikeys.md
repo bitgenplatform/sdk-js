@@ -133,7 +133,7 @@ A key carries the rights given at its creation, by name, and each call checks on
 | `customer.admin` | `invitation.resend` | Owner, administrator |
 | `account.read` | `customer`: `get`, `collaborations` — `dashboard`: `organization`, `customer` | Owner, administrator |
 | `account.write` | `customer.update` | Owner, administrator |
-| `account.admin` | None with a key — `account.close` is kept for the administrators of BITGEN | Owner, administrator |
+| `account.admin` | None with a key — `account.close` and `customer.remove` are kept for the administrators of BITGEN | Owner, administrator |
 | `bank.read` | `bank`: `get`, `operations` | Owner, administrator |
 | `bank.write` | `bank`: `withdraw`, `credit` | Owner, administrator |
 | `bank.admin` | No call checks it today: it opens nothing | Owner, administrator |

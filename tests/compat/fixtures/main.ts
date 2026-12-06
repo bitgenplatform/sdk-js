@@ -11,7 +11,7 @@ import {
 import type {
   BitgenConfig, BitgenEnv, UserRef, BitgenErrorBody, History, Page, AssetTicker, AssetRef, AssetInput, Created,
   UserSummary, OrganizationSummary,
-  Customer, Account, Identity, CustomerSetup, CustomerAccount, CreateCustomerParams, UpdateCustomerParams,
+  Customer, Account, Identity, IdentityStep, CustomerSetup, CustomerAccount, CreateCustomerParams, UpdateCustomerParams,
   Amount, BankAccount, BankOperation, BankWithdrawParams, BankCreditParams,
   Wallet, CustodyPortfolio, TravelRule, CustodyWithdrawParams,
   Order, OrderUser, TradingOrderParams, TradingListParams,
@@ -98,6 +98,12 @@ export const bySession: CreateCustomerParams = { account: { email: 'ada@acme.fr'
 export const customers = (): Promise<Page<Customer>> => client.customer.list({ offset: 0, limit: 50, includeClosed: true })
 export const account = (): Promise<Account> => client.customer.get({ uuid: 'u' })
 export const updated = (): Promise<void> => client.customer.update('jean@valjean.fr', updateParams)
+// the details, with a session; strict bounds a list to the scope; remove takes who takes over
+export const detailParams: UpdateCustomerParams = { firstname: 'Jean', lastname: 'Valjean', email: 'jean@valjean.fr', phoneZone: '+33', phoneNumber: '0612345678', fin: 'FR123' }
+export const detailed = (): Promise<void> => client.customer.update('jean@valjean.fr', { ...detailParams, phoneNumber: 612345678 })
+export const strictCustomers = (): Promise<Page<Customer>> => client.customer.list({ strict: true })
+export const removed = (): Promise<void> => client.customer.remove({ uuid: 'u' }, { rebalanceTo: 'MANAGER_UUID' })
+export const attempts: number | undefined = ({ status: 'REJECTED', submittedAt: null, attempts: 3 } satisfies IdentityStep).attempts
 // Identity is a discriminated union on `mode`: `form` narrows with it (cast: keep the union, not the narrowed literal)
 const identity = { uuid: 'i', state: IdentityState.VALIDATED, mode: IdentityMode.KYB, form: { activity: null, submittedAt: null, score: 0 }, data: { steps: {}, notifications: true, verificationUrl: null }, validatedAt: null, expiresAt: null, renewalNotifiedAt: null } as Identity
 const narrowed: string | null = identity.mode === IdentityMode.KYC ? identity.form.source_income : identity.form.activity
@@ -280,8 +286,10 @@ export function typeProbes(): void {
   const business: CreateCustomerParams = { account: { email: 'a@b.c' }, group: { manager: 'm' }, organization: 'BUSINESS' }
   // @ts-expect-error ES is no longer a Locale: FR or EN
   const spanish: CreateCustomerParams = { account: { email: 'a@b.c' }, group: { manager: 'm' }, locale: 'ES' }
-  // @ts-expect-error only theme / locale / notifications may be updated
-  const extra: UpdateCustomerParams = { email: 'x' }
+  // @ts-expect-error the details are flat: never under `account`
+  const extra: UpdateCustomerParams = { account: { email: 'x' } }
+  // @ts-expect-error a phone number is a number or its digits, never a boolean
+  const phone: UpdateCustomerParams = { phoneNumber: true }
   // @ts-expect-error a KYC identity has no `activity`
   const wrongForm: Identity = { ...identity, mode: 'KYC' }
   // @ts-expect-error amount is required
@@ -318,7 +326,7 @@ export function typeProbes(): void {
   const noProvider: StakeParams = { asset: 'eth', amount: '1' }
   // @ts-expect-error secret is required
   const noSecret: VerifyInput = { rawBody: '{}', headers: {} }
-  console.log(bad, badType, partial, otherOrganization, owner, app, business, spanish, extra, wrongForm, noAmount, allOp, noTarget, mixedRule, upperDirection, noAsset, walletAsAsset, notACustomer, badCoreType, lowerDirection, lowerKind, noProvider, noSecret, legacySetup)
+  console.log(bad, badType, partial, otherOrganization, owner, app, business, spanish, extra, phone, wrongForm, noAmount, allOp, noTarget, mixedRule, upperDirection, noAsset, walletAsAsset, notACustomer, badCoreType, lowerDirection, lowerKind, noProvider, noSecret, legacySetup)
 }
 
 // ─── Account, organizations, collaborators, invitations ──────────────────────

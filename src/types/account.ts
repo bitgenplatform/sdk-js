@@ -81,7 +81,7 @@ export interface AccountCollaborationsParams {
 }
 
 export interface CloseAccountParams {
-  /** Who takes over the people this account was responsible for */
+  /** The uuid of the account that takes over the people this one was responsible for */
   rebalanceTo?: string
 }
 

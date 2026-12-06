@@ -21,6 +21,11 @@ export interface IdentityStep {
   submittedAt: number | null
   /** Step `identity` only: `passport` or `id` — `IdentityDocumentType` */
   selected?: string | null
+  /**
+   * How many times the identity provider refused the step on its own — absent until the first refusal. At the third,
+   * the step is rejected and goes to a person. Starts again when the file is renewed
+   */
+  attempts?: number
   /** The decisions taken on the step, oldest first — absent until the first one */
   history?: IdentityReview[]
 }
@@ -221,11 +226,31 @@ export interface CustomerListParams {
   includeClosed?: boolean
   /** Only customers directly managed by this collaborator uuid */
   manager?: string
+  /**
+   * With a session, bounds the list to the organization of the scope — without it, a person lists the customers of
+   * every organization they may read. A key is always bounded to its organization
+   */
+  strict?: boolean
 }
 
-/** The only settings a key may write (`PUT /account/{uuid}` in API mode) */
+/**
+ * A field left out keeps its value. A key writes the settings only; the details need a session — the person changes
+ * their own `email` and `fin`, the compliance of the organization all of them
+ */
 export interface UpdateCustomerParams {
   theme?: string
   locale?: Locale
   notifications?: { login?: boolean, newsletter?: boolean }
+  /** 255 characters max */
+  firstname?: string
+  /** 255 characters max */
+  lastname?: string
+  /** Changes the login as well — `409 email_already_used` when another account holds it. 512 characters max */
+  email?: string
+  /** The country calling code, such as `+33` — 6 characters max */
+  phoneZone?: string
+  /** Without its zone nor its leading zero, such as `612345678` — a whole number up to 2147483647, or its digits */
+  phoneNumber?: number | string
+  /** Tax identification number, 100 characters max */
+  fin?: string
 }

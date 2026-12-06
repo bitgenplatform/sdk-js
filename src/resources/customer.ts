@@ -4,6 +4,7 @@ import type {
   Account,
   AccountAddressParams,
   AccountCollaborationsParams,
+  CloseAccountParams,
   Collaboration,
   CreateCustomerParams,
   Created,
@@ -26,9 +27,16 @@ const ROLES: readonly string[] = [
   CollaborationRole.ADMIN,
 ]
 
+/** The details `update` writes under `account`, with the length of their column: beyond it, the API fails */
+const DETAILS = { firstname: 255, lastname: 255, email: 512, phoneZone: 6, fin: 100 } as const
+
+/** `phone_number` is a signed integer column */
+const PHONE_MAX = 2147483647
+
 /**
- * `/customer`, `/account` — permissions `customer.write`, `customer.read`, `account.read`, `account.write`.
- * Freezing an account and writing its address are the compliance's, with a session.
+ * `/customer`, `/account` — permissions `customer.write`, `customer.read`, `account.read`, `account.write`,
+ * `account.admin`. Freezing an account and writing its address are the compliance's, with a session; removing one
+ * is kept for BITGEN's administrators.
  */
 export class CustomerResource {
   constructor(private readonly http: HttpClient) {}
@@ -65,11 +73,22 @@ export class CustomerResource {
     return await this.http.get(`/account/${pathSegment(resolveUuid(user), 'user')}`)
   }
 
-  /** Update the settings a key may write: theme, locale, notifications — nothing else is sent */
+  /**
+   * Update an account — a field left out keeps its value. A key writes the settings: theme, locale, notifications.
+   * The details — names, email, phone, tax number — need a session: the person may change their own `email` and
+   * `fin`, the compliance of the organization all of them; for anybody else, the API writes none and answers all
+   * the same. A key giving them is refused before any request.
+   */
   async update(user: UserRef, params: UpdateCustomerParams): Promise<void> {
-    await this.http.put(`/account/${pathSegment(resolveUuid(user), 'user')}`, {
+    const path = `/account/${pathSegment(resolveUuid(user), 'user')}`
+    const account = details(params)
+    if (account !== undefined) {
+      this.http.requireSession('client.customer.update() with firstname, lastname, email, phoneZone, phoneNumber or fin')
+    }
+    await this.http.put(path, {
       action: { theme: params.theme, locale: params.locale },
       notifications: params.notifications,
+      account,
     })
   }
 
@@ -98,4 +117,43 @@ export class CustomerResource {
   async collaborations(user: UserRef, params: AccountCollaborationsParams = {}): Promise<Page<Collaboration>> {
     return await this.http.get(`/account/${pathSegment(resolveUuid(user), 'user')}/collaborations`, { ...params })
   }
+
+  /**
+   * Removes an account, by uuid — kept for BITGEN's administrators, with a session. A person who also belongs to
+   * other organizations only loses their link to this one; otherwise the account is closed. `rebalanceTo` is the uuid
+   * of the account that takes over the people this one was responsible for.
+   */
+  async remove(user: UserRef, params: CloseAccountParams = {}): Promise<void> {
+    this.http.requireSession('client.customer.remove()')
+    const path = `/account/${pathSegment(resolveUuid(user), 'user')}`
+    const rebalanceTo = params.rebalanceTo === undefined ? undefined : requireText(params.rebalanceTo, 'rebalanceTo')
+    await this.http.delete(path, rebalanceTo === undefined ? {} : { rebalanceTo })
+  }
+}
+
+/** The details of `update`, checked — `undefined` when none is given */
+function details(params: UpdateCustomerParams): Record<string, string | number> | undefined {
+  const account: Record<string, string | number> = {}
+  for (const [name, max] of Object.entries(DETAILS)) {
+    const value: unknown = params[name as keyof typeof DETAILS]
+    if (value === undefined) continue
+    if (typeof value !== 'string' || value.trim() === '' || [...value].length > max) {
+      throw new TypeError(`${name} must be a non-empty string of at most ${max} characters`)
+    }
+    account[name] = value
+  }
+  if (params.phoneNumber !== undefined) {
+    account.phoneNumber = phoneNumber(params.phoneNumber)
+  }
+  return Object.keys(account).length === 0 ? undefined : account
+}
+
+/** A phone number without its zone, as a whole number or the string of its digits */
+function phoneNumber(value: number | string): number | string {
+  const digits = typeof value === 'string' && /^[0-9]+$/.test(value)
+  const whole = typeof value === 'number' && Number.isInteger(value) && value >= 0
+  if ((!digits && !whole) || Number(value) > PHONE_MAX) {
+    throw new TypeError(`phoneNumber must be a whole number from 0 to ${PHONE_MAX}, or the string of its digits`)
+  }
+  return value
 }

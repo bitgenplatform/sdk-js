@@ -184,9 +184,9 @@ client.account.close(params?: CloseAccountParams): Promise<void>
 
 | Parameter | Type | Description |
 |---|---|---|
-| `rebalanceTo` | `string` | Who takes over the people this account was responsible for |
+| `rebalanceTo` | `string` | The uuid of the account that takes over the people this one was responsible for |
 
-Closes the account. BITGEN keeps this call for its own administrators: a person cannot close their own account through the API.
+Closes the account. BITGEN keeps this call for its own administrators: a person cannot close their own account through the API. An account that also belongs to other organizations only loses its link to the one of the scope. Otherwise it is closed only once nothing is left on it: an EUR balance, crypto, a staking position, an order, an open transaction or a movement in progress each answer their own `412` ([Errors](#errors)).
 
 ## RequestPasswordReset
 
@@ -294,6 +294,16 @@ In addition to the [common errors](../errors.md#common-errors):
 | `410` | `account_unavailable` | The account was created too long ago to be activated now |
 | `411` | `bad_password` | The password does not hold the policy of the platform |
 | `412` | `account_unavailable` | The account does not await an activation |
+| `412` | `unable_to_delete_owner` | `close`: the account owns the organization of the scope |
+| `412` | `unable_to_delete_has_managed_collaborations` | `close`: the account is responsible for people, and `rebalanceTo` was not given |
+| `412` | `rebalance_target_insufficient_role` | `close`: whoever takes over does not hold enough |
+| `412` | `unable_to_delete_has_balance` | `close`: the EUR account is not empty |
+| `412` | `unable_to_delete_has_pending_movement` | `close`: a bank movement is in progress |
+| `412` | `unable_to_delete_has_crypto` | `close`: a custody wallet is not empty |
+| `412` | `unable_to_delete_has_custody_movement` | `close`: a custody movement is in progress |
+| `412` | `unable_to_delete_has_staking` | `close`: a staking position is open |
+| `412` | `unable_to_delete_has_trading_order` | `close`: an order is in progress |
+| `412` | `unable_to_delete_has_open_transaction` | `close`: a transaction of the account is still open |
 | `417` | `missing_address_identifier` | `address` alone on an account that has an address already, or none of `address`, `uuid` and `main` |
 | `417` | `bad_code` | The activation code does not match |
 | `422` | `invalid_include_revoked` | `includeRevoked` is neither `true` nor `false` |

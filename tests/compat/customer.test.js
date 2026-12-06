@@ -56,7 +56,7 @@ const ROUTES = {
     res.end(JSON.stringify(payload))
   },
   [`/account/${UUID}`]: (req, res) => {
-    const [status, payload] = req.method === 'PUT' ? [200, []] : [200, ACCOUNT]
+    const [status, payload] = req.method === 'GET' ? [200, ACCOUNT] : [200, []]
     res.writeHead(status, { 'content-type': 'application/json' })
     res.end(JSON.stringify(payload))
   },
@@ -138,6 +138,10 @@ test('customer.list → GET /customer with the query', async () => {
   assert.equal(api.last().url, '/customer')
   await client.customer.list({ offset: 20, limit: 50, includeClosed: true, manager: 'x' })
   assert.equal(api.last().url, '/customer?offset=20&limit=50&includeClosed=true&manager=x')
+  await session.customer.list({ strict: true })
+  assert.equal(api.last().url, '/customer?strict=true')
+  await client.customer.list({ strict: false })
+  assert.equal(api.last().url, '/customer?strict=false')
 })
 
 test('customer.get → GET /account/{uuid|email}, email encoded', async () => {
@@ -157,6 +161,82 @@ test('customer.update → PUT /account/{uuid}, exact body, resolves to undefined
   assert.deepEqual(api.lastBody(), { action: { theme: 'dark', locale: 'EN' }, notifications: { newsletter: false } })
   await client.customer.update({ uuid: UUID }, { locale: Locale.FR })
   assert.deepEqual(api.lastBody(), { action: { locale: 'FR' } })
+})
+
+test('customer.update → the details under account, with a session', async () => {
+  const details = { firstname: 'Jean', lastname: 'Valjean', email: 'jean@valjean.fr', phoneZone: '+33', phoneNumber: 612345678, fin: 'FR123' }
+  assert.equal(await session.customer.update(UUID, { ...details, theme: 'dark' }), undefined)
+  assert.equal(api.last().method, 'PUT')
+  assert.equal(api.last().url, `/account/${UUID}`)
+  assert.deepEqual(api.lastBody(), { action: { theme: 'dark' }, account: details })
+  assert.equal(api.last().headers.authorization, `Bearer ${TOKEN}`)
+  await session.customer.update(UUID, { phoneNumber: '0612345678' })
+  assert.deepEqual(api.lastBody(), { action: {}, account: { phoneNumber: '0612345678' } })
+  await session.customer.update(UUID, { firstname: 'é'.repeat(255), phoneZone: '+12345', phoneNumber: 2147483647, fin: 'x'.repeat(100) })
+  assert.deepEqual(api.lastBody().account, { firstname: 'é'.repeat(255), phoneZone: '+12345', fin: 'x'.repeat(100), phoneNumber: 2147483647 })
+  // a column counts characters: an emoji is one, not two UTF-16 units
+  await session.customer.update(UUID, { lastname: '😀'.repeat(255) })
+  assert.deepEqual(api.lastBody().account, { lastname: '😀'.repeat(255) })
+  await assert.rejects(() => session.customer.update(UUID, { lastname: '😀'.repeat(256) }), { name: 'TypeError', message: 'lastname must be a non-empty string of at most 255 characters' })
+})
+
+test('customer.update: a key giving a detail, or a bad detail, is refused before any request', async () => {
+  const before = api.seen.length
+  const session_ = { name: 'TypeError', message: 'client.customer.update() with firstname, lastname, email, phoneZone, phoneNumber or fin needs a session: give login and password, or a token, in the configuration' }
+  for (const detail of [{ firstname: 'Jean' }, { lastname: 'V' }, { email: 'a@b.c' }, { phoneZone: '+33' }, { phoneNumber: 6 }, { fin: 'F' }]) {
+    await assert.rejects(() => client.customer.update(UUID, { theme: 'dark', ...detail }), session_)
+  }
+  const text = (name, max) => ({ name: 'TypeError', message: `${name} must be a non-empty string of at most ${max} characters` })
+  const cases = [
+    [{ firstname: '' }, text('firstname', 255)], [{ firstname: '  ' }, text('firstname', 255)], [{ firstname: 'x'.repeat(256) }, text('firstname', 255)],
+    [{ lastname: 5 }, text('lastname', 255)], [{ lastname: null }, text('lastname', 255)], [{ email: 'a'.repeat(513) }, text('email', 512)],
+    [{ phoneZone: '+123456' }, text('phoneZone', 6)], [{ fin: 'x'.repeat(101) }, text('fin', 100)], [{ fin: 12 }, text('fin', 100)],
+  ]
+  const phone = { name: 'TypeError', message: 'phoneNumber must be a whole number from 0 to 2147483647, or the string of its digits' }
+  for (const value of ['06 12 34', '+33612', '', '6.1', -1, 1.5, 2147483648, '2147483648', Number.NaN, null, true]) {
+    cases.push([{ phoneNumber: value }, phone])
+  }
+  for (const [params, expected] of cases) {
+    await assert.rejects(() => session.customer.update(UUID, params), expected)
+    await assert.rejects(() => client.customer.update(UUID, params), expected)
+  }
+  assert.equal(api.seen.length, before)
+})
+
+test('customer.remove → DELETE /account/{user}, with a session', async () => {
+  assert.equal(await session.customer.remove(UUID), undefined)
+  assert.equal(api.last().method, 'DELETE')
+  assert.equal(api.last().url, `/account/${UUID}`)
+  assert.deepEqual(api.lastBody(), {})
+  assert.equal(api.last().headers.authorization, `Bearer ${TOKEN}`)
+  await session.customer.remove({ uuid: UUID }, { rebalanceTo: 'manager-uuid' })
+  assert.deepEqual(api.lastBody(), { rebalanceTo: 'manager-uuid' })
+  const before = api.seen.length
+  await assert.rejects(() => client.customer.remove(UUID), { name: 'TypeError', message: 'client.customer.remove() needs a session: give login and password, or a token, in the configuration' })
+  for (const rebalanceTo of ['', ' ', 5, null]) {
+    await assert.rejects(() => session.customer.remove(UUID, { rebalanceTo }), { name: 'TypeError', message: 'rebalanceTo must be a non-empty string' })
+  }
+  for (const bad of ['', { uuid: '' }]) {
+    await assert.rejects(() => session.customer.remove(bad), { name: 'TypeError', message: 'user must be a non-empty uuid or email, or a model with a non-empty uuid' })
+  }
+  assert.equal(api.seen.length, before)
+})
+
+test('customer.update and remove → BitgenError { status, code }', async () => {
+  const cases = [[409, 'email_already_used'], [400, 'invalid_fin'], [403, 'platform_admin_required'], [412, 'unable_to_delete_has_balance'],
+    [412, 'unable_to_delete_has_managed_collaborations'], [412, 'rebalance_target_insufficient_role']]
+  for (const [status, code] of cases) {
+    const failing = await startMockApi({ '/account/login': [202, { uuid: 'user-uuid', session: SESSION }], [`/account/${UUID}`]: error(status, code) })
+    try {
+      const { client: c } = clientFor(failing.port, { apiKey: undefined, login: 'jb@bitgen.com', password: 'secret-password' })
+      const call = code.startsWith('unable') || code.startsWith('rebalance') || code.startsWith('platform')
+        ? () => c.customer.remove(UUID, { rebalanceTo: 'm' })
+        : () => c.customer.update(UUID, { email: 'a@b.c', fin: 'F' })
+      await rejectsWith(call, status, code)
+    } finally {
+      failing.stop()
+    }
+  }
 })
 
 test('customer errors → BitgenError { status, code }', async () => {

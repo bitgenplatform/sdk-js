@@ -1,3 +1,18 @@
+## [1.2.4] - 2026-12-06
+
+### Added
+- `client.customer.update()` writes the details of an account with a session: `firstname`, `lastname`, `email`, `phoneZone`, `phoneNumber`, `fin` — the person their own `email` and `fin`, the compliance of the organization all of them
+- `client.customer.remove(user, { rebalanceTo })`: removes an account from the organization, or closes it — kept for BITGEN's administrators, with a session
+- `strict` in `CustomerListParams`: with a session, only the customers of the organization of the scope
+- `IdentityStep.attempts`: how many times the identity provider refused a step on its own
+
+### Changed
+- `client.customer.update()` refuses a detail given with an API key, an empty detail, one longer than its column or a phone number that is not a whole number up to 2147483647, with a `TypeError` before any request
+- Documentation: [Customers](readme/resource/customer.md) — the details of `update`, `remove` and its errors, `strict`
+- Documentation: [Your account](readme/resource/account.md) — what holds back closing an account, and its errors
+- Documentation: [Search](readme/resource/search.md) — the people found are those of the organization of the scope only
+- Documentation: the `account.admin` right of [API keys](readme/resource/apikeys.md#rights) names `customer.remove`
+
 ## [1.2.3] - 2026-12-05
 
 ### Added
