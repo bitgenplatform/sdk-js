@@ -4,7 +4,6 @@ import type {
   Account,
   AccountAddressParams,
   AccountCollaborationsParams,
-  CloseAccountParams,
   Collaboration,
   CreateCustomerParams,
   Created,
@@ -34,9 +33,8 @@ const DETAILS = { firstname: 255, lastname: 255, email: 512, phoneZone: 6, fin: 
 const PHONE_MAX = 2147483647
 
 /**
- * `/customer`, `/account` — permissions `customer.write`, `customer.read`, `account.read`, `account.write`,
- * `account.admin`. Freezing an account and writing its address are the compliance's, with a session; removing one
- * is kept for BITGEN's administrators.
+ * `/customer`, `/account` — permissions `customer.write`, `customer.read`, `account.read`, `account.write`.
+ * Freezing an account and writing its address are the compliance's, with a session.
  */
 export class CustomerResource {
   constructor(private readonly http: HttpClient) {}
@@ -116,18 +114,6 @@ export class CustomerResource {
    */
   async collaborations(user: UserRef, params: AccountCollaborationsParams = {}): Promise<Page<Collaboration>> {
     return await this.http.get(`/account/${pathSegment(resolveUuid(user), 'user')}/collaborations`, { ...params })
-  }
-
-  /**
-   * Removes an account, by uuid — kept for BITGEN's administrators, with a session. A person who also belongs to
-   * other organizations only loses their link to this one; otherwise the account is closed. `rebalanceTo` is the uuid
-   * of the account that takes over the people this one was responsible for.
-   */
-  async remove(user: UserRef, params: CloseAccountParams = {}): Promise<void> {
-    this.http.requireSession('client.customer.remove()')
-    const path = `/account/${pathSegment(resolveUuid(user), 'user')}`
-    const rebalanceTo = params.rebalanceTo === undefined ? undefined : requireText(params.rebalanceTo, 'rebalanceTo')
-    await this.http.delete(path, rebalanceTo === undefined ? {} : { rebalanceTo })
   }
 }
 

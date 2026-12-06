@@ -1,3 +1,18 @@
+## [1.2.5] - 2026-12-06
+
+### Added
+- `movement` in `client.staking.operations()` (`StakingOperationsParams`): only the operations of one position — the uuid `stake` answers, or a `StakingMovement` — its `reward` and `claim` entries included; an empty one is refused with a `TypeError` before any request
+
+### Removed
+- `client.customer.remove()`: the API keeps removing an account for BITGEN's administrators, so an organization only ever got `403 platform_admin_required`. To take a customer out of your organization, revoke their link with `client.collaborator.remove()`: their account stays open
+
+### Changed
+- Documentation: [Staking](readme/resource/staking.md) — filtering the operations by position
+- Documentation: [Customers](readme/resource/customer.md) — how to take a customer out of your organization; the `account.admin` right of [API keys](readme/resource/apikeys.md#rights) names `account.close` alone again
+
+### Fixed
+- `StakingOperation.event` lists the events the API sends: `validated`, `failed`, `canceled`, `reward`, `claim`, `closed` — not `claimed`, `created`, `pending` nor `unstake`
+
 ## [1.2.4] - 2026-12-06
 
 ### Added

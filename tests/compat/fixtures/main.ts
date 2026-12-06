@@ -16,7 +16,7 @@ import type {
   Wallet, CustodyPortfolio, TravelRule, CustodyWithdrawParams,
   Order, OrderUser, TradingOrderParams, TradingListParams,
   Transaction, TransactionAlert, TransactionListParams, Core, CoreListParams,
-  StakingMovement, StakingPosition, CoreRef, StakingOperation, StakingPortfolio, StakeParams, StakingListParams, StakingAmountParams, PageParams,
+  StakingMovement, StakingPosition, CoreRef, StakingOperation, StakingPortfolio, StakeParams, StakingListParams, StakingAmountParams, StakingOperationsParams, PageParams,
   WebhookEvent, WebhookSubscriptions, Subscriber, DeliveryLog, WebhookType, VerifyInput,
   Apikey, ApikeyLog, ApikeyListParams, CreatedApikey, Invoice, InvoiceData, InvoiceLine, InvoiceRef, Alert, AlertListParams, AlertInspection, AlertRef,
   AuthSession,
@@ -98,11 +98,10 @@ export const bySession: CreateCustomerParams = { account: { email: 'ada@acme.fr'
 export const customers = (): Promise<Page<Customer>> => client.customer.list({ offset: 0, limit: 50, includeClosed: true })
 export const account = (): Promise<Account> => client.customer.get({ uuid: 'u' })
 export const updated = (): Promise<void> => client.customer.update('jean@valjean.fr', updateParams)
-// the details, with a session; strict bounds a list to the scope; remove takes who takes over
+// the details, with a session; strict bounds a list to the scope
 export const detailParams: UpdateCustomerParams = { firstname: 'Jean', lastname: 'Valjean', email: 'jean@valjean.fr', phoneZone: '+33', phoneNumber: '0612345678', fin: 'FR123' }
 export const detailed = (): Promise<void> => client.customer.update('jean@valjean.fr', { ...detailParams, phoneNumber: 612345678 })
 export const strictCustomers = (): Promise<Page<Customer>> => client.customer.list({ strict: true })
-export const removed = (): Promise<void> => client.customer.remove({ uuid: 'u' }, { rebalanceTo: 'MANAGER_UUID' })
 export const attempts: number | undefined = ({ status: 'REJECTED', submittedAt: null, attempts: 3 } satisfies IdentityStep).attempts
 // Identity is a discriminated union on `mode`: `form` narrows with it (cast: keep the union, not the narrowed literal)
 const identity = { uuid: 'i', state: IdentityState.VALIDATED, mode: IdentityMode.KYB, form: { activity: null, submittedAt: null, score: 0 }, data: { steps: {}, notifications: true, verificationUrl: null }, validatedAt: null, expiresAt: null, renewalNotifiedAt: null } as Identity
@@ -181,7 +180,7 @@ const movement: StakingMovement = {
   uuid: 'm', state: StakingMovementState.PENDING, kind: StakingMovementKind.STAKE, provider: 'bitgen_eth', amount: '2', createdAt: 1, updatedAt: 1,
   staking: position, owner, asset: assetRef, organization: org,
 }
-const operation: StakingOperation = { txId: 't', movement: null, asset: 'ETH', kind: StakingMovementKind.STAKE, amount: '2', price: 1, value: 2, event: 'created', provider: 'bitgen_eth', date: 1 }
+const operation: StakingOperation = { txId: 't', movement: null, asset: 'ETH', kind: StakingMovementKind.STAKE, amount: '2', price: 1, value: 2, event: 'claim', provider: 'bitgen_eth', date: 1 }
 const otherEvent: StakingOperation = { ...operation, event: 'something-new' }
 const stakingPortfolio: StakingPortfolio = { uuid: 'sp', balances: { capital: 1, revenues: 0 }, histories: { capital: { d: [], w: [], m: [], y: [], all: [] }, revenues: { d: [], w: [], m: [], y: [], all: [] } } }
 const stakeParams: StakeParams = { asset: movement.asset, amount: '2', provider: movement.staking.core.name }
@@ -197,6 +196,10 @@ export const movementByModel = (): Promise<StakingMovement> => client.staking.ge
 export const claimed = (): Promise<void> => client.staking.rewards(movement.staking, partial)
 export const unstaked = (): Promise<void> => client.staking.unstake(movement.staking.uuid)
 export const stakingOps = (): Promise<Page<StakingOperation>> => client.staking.operations('u', pageParams)
+// the operations of one position: by the uuid `stake` answers, or by the movement read
+const onePosition: StakingOperationsParams = { ...pageParams, movement: 'MOVEMENT_UUID' }
+export const positionOps = (): Promise<Page<StakingOperation>> => client.staking.operations('u', onePosition)
+export const positionOpsByModel = (): Promise<Page<StakingOperation>> => client.staking.operations('u', { movement })
 export const stakingPf = (): Promise<StakingPortfolio> => client.staking.portfolio({ uuid: 'u' })
 
 // webhooks: the 11 methods are typed, the envelope narrows on `event`, unknown events stay strings
@@ -308,6 +311,8 @@ export function typeProbes(): void {
   const walletAsAsset: AssetInput = wallet
   // @ts-expect-error a wallet is not an order
   client.trading.get(wallet)
+  // @ts-expect-error a position is not a movement: `operations` filters by the movement of the position
+  void client.staking.operations('u', { movement: movement.staking })
   // @ts-expect-error a movement is not a position: `rewards` takes `movement.staking`
   client.staking.rewards(movement)
   // @ts-expect-error a subscription is not an event of the catalogue

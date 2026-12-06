@@ -324,6 +324,7 @@ export type {
   StakeParams,
   StakingListParams,
   StakingAmountParams,
+  StakingOperationsParams,
 } from './staking.js'
 
 export type {

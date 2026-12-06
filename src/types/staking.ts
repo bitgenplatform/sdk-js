@@ -1,4 +1,4 @@
-import type { Amount, AssetInput, AssetRef, History, OrganizationSummary, UserRef, UserSummary } from './index.js'
+import type { Amount, AssetInput, AssetRef, History, OrganizationSummary, PageParams, UserRef, UserSummary } from './index.js'
 
 export type { StakingMovementState, StakingMovementKind, StakingPositionState } from '../constants.js'
 import type { StakingMovementState, StakingMovementKind, StakingPositionState } from '../constants.js'
@@ -50,8 +50,8 @@ export interface StakingOperation {
   amount: string
   price: number
   value: number
-  /** Known events, but the API may send others: any string is accepted */
-  event: 'created' | 'pending' | 'validated' | 'failed' | 'reward' | 'claimed' | 'unstake' | 'closed' | (string & {})
+  /** `validated`, `failed`, `canceled`, `reward`, `claim` or `closed` — the API may send others: any string is accepted */
+  event: 'validated' | 'failed' | 'canceled' | 'reward' | 'claim' | 'closed' | (string & {})
   provider: string
   date: number
 }
@@ -84,4 +84,12 @@ export interface StakingListParams {
 /** `amount` absent = everything (a full exit ignores the minimums) */
 export interface StakingAmountParams {
   amount?: Amount
+}
+
+export interface StakingOperationsParams extends PageParams {
+  /**
+   * Only the operations of this position: the uuid `stake` answers, or a `StakingMovement` — `reward` and `claim`
+   * entries included. A movement the API does not know, or not of this customer, answers an empty page
+   */
+  movement?: string | StakingMovement
 }

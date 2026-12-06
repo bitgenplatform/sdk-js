@@ -1,8 +1,8 @@
 # Customers
 
-A customer is an end user of your organization on the BITGEN platform: a person (KYC) or a business (KYB) with a login, an identity file, settings and — once activated and verified — an EUR account, custody wallets, orders and staking positions. `client.customer` creates customers, lists them, reads or updates an account and lists its links; with a session, the compliance of your organization freezes an account, unfreezes it, writes its address and changes its details, and BITGEN's administrators remove it. It is about the end users of your organization: the **bots** it runs for its own account are left out of `list()`, and are listed by [`client.bot`](bot.md).
+A customer is an end user of your organization on the BITGEN platform: a person (KYC) or a business (KYB) with a login, an identity file, settings and — once activated and verified — an EUR account, custody wallets, orders and staking positions. `client.customer` creates customers, lists them, reads or updates an account and lists its links; with a session, the compliance of your organization freezes an account, unfreezes it, writes its address and changes its details. To take a customer out of your organization, revoke their link — the `uuid` of `collaborations.collaborator` — with [`client.collaborator.remove()`](collaborator.md#remove): their account stays open. It is about the end users of your organization: the **bots** it runs for its own account are left out of `list()`, and are listed by [`client.bot`](bot.md).
 
-Examples use `client`, a configured `BitgenClient` ([Configuration](../configuration.md)) — built with a session for `freeze`, `unfreeze`, `address`, `remove`, and for `update` when it changes the details. A customer is designated by a `UserRef`: their uuid, or a model carrying it — the `Created` returned by `create`, a `Customer` of `list`, an `Account` of `get` ([User references](../concepts.md#user-references)).
+Examples use `client`, a configured `BitgenClient` ([Configuration](../configuration.md)) — built with a session for `freeze`, `unfreeze`, `address`, and for `update` when it changes the details. A customer is designated by a `UserRef`: their uuid, or a model carrying it — the `Created` returned by `create`, a `Customer` of `list`, an `Account` of `get` ([User references](../concepts.md#user-references)).
 
 ![Activation and identity: from the creation of a customer to the financial resources](../media/activation.svg)
 
@@ -18,9 +18,8 @@ Examples use `client`, a configured `BitgenClient` ([Configuration](../configura
 | `unfreeze(user)` | Unfreezes it: `ENABLED` again | `void` |
 | `address(user, params)` | Writes the postal address of an account — a session of the compliance | `void` |
 | `collaborations(user, params?)` | The links of an account to organizations | `Page<Collaboration>` |
-| `remove(user, params?)` | Removes an account from your organization, or closes it — BITGEN's administrators, with a session | `void` |
 
-TypeScript types of this resource, exported by the package: `KycIdentity`, `KybIdentity`, `Identity`, `CustomerAccount`, `CustomerClient`, `CustomerSetup`, `CollaboratorLink`, `ManagerLink`, `CustomerAlert`, `CustomerBusiness`, `Customer`, `AccountAddress`, `Account`, `CreateCustomerParams`, `CustomerListParams`, `UpdateCustomerParams`, `AccountAddressParams`, `AccountCollaborationsParams`, `CloseAccountParams`, `Collaboration` — the constants `Locale`, `CustomerState`, `IdentityState`, `IdentityMode`, `OrganizationCategory` (also types) — plus the shared `UserRef`, `Created`.
+TypeScript types of this resource, exported by the package: `KycIdentity`, `KybIdentity`, `Identity`, `CustomerAccount`, `CustomerClient`, `CustomerSetup`, `CollaboratorLink`, `ManagerLink`, `CustomerAlert`, `CustomerBusiness`, `Customer`, `AccountAddress`, `Account`, `CreateCustomerParams`, `CustomerListParams`, `UpdateCustomerParams`, `AccountAddressParams`, `AccountCollaborationsParams`, `Collaboration` — the constants `Locale`, `CustomerState`, `IdentityState`, `IdentityMode`, `OrganizationCategory` (also types) — plus the shared `UserRef`, `Created`.
 
 ## Create
 
@@ -288,26 +287,6 @@ console.log(links.items[0]?.organization.name)   // 'ACME'
 console.log(links.items[0]?.roles)               // ['ROLE_USER']
 ```
 
-## Remove
-
-```
-client.customer.remove(user: UserRef, params?: CloseAccountParams): Promise<void>
-```
-
-`user` is the account, by uuid, email or model. **Kept for BITGEN's administrators, with a session**: anybody else gets `403 platform_admin_required`, and a key is refused before any request.
-
-| Parameter | Type | Description |
-|---|---|---|
-| `params.rebalanceTo` | `string` | The uuid of the account that takes over the people this one was responsible for |
-
-A person who also belongs to other organizations only loses their link to yours. Otherwise the account is closed, with its sessions and all its links — and it is closed only once nothing is left on it: an EUR balance, crypto, a staking position, an order, an open transaction or a movement in progress — and, for a bot, a strategy of the automated trading module not closed yet or a module it still serves — each answer their own `412` ([Errors](#errors)). The owner of your organization is never removed (`412 unable_to_delete_owner`), and a person responsible for others needs `rebalanceTo` (`412 unable_to_delete_has_managed_collaborations`).
-
-```ts
-await client.customer.remove('CUSTOMER_UUID')
-```
-
-The API answers with an empty body: the promise resolves with `undefined`.
-
 ## Errors
 
 In addition to the [common errors](../errors.md#common-errors):
@@ -319,32 +298,19 @@ In addition to the [common errors](../errors.md#common-errors):
 | `403` | `manager_not_in_scope` | `create`, with an API key: the manager is not an active collaborator of your organization |
 | `403` | `forbidden_role_above_editor` | `create`, with a session: the role is above the one of the person signed in |
 | `403` | `insufficient_role` | `list`, with a session and without `strict`: the person may read the customers of no organization |
-| `403` | `platform_admin_required` | `remove`: kept for BITGEN's administrators |
 | `403` | `cannot_target_self` | `freeze`, `unfreeze`: the account is the caller's own |
 | `403` | `forbidden_role` | `get`, `update`, `collaborations`, `address`, with a session: the person holds no role above this customer in your organization |
 | `403` | `identity_not_verified` | `get`, `update`, `collaborations`, `address`, with a session: the identity file of the person is not validated, and your organization asks for it |
 | `403` | `forbidden_account_freeze` | `freeze`: the caller is not the compliance of the customer |
 | `403` | `forbidden_account_unfreeze` | `unfreeze`: the caller is not the compliance of the customer |
 | `403` | `not_compliance` | `address`: the caller is not the compliance of the customer |
-| `404` | `unknown_user` | Unknown customer, or one outside your organization (`get`, `freeze`…) — `freeze` and `unfreeze` take the uuid only; or unknown `manager` (`list`) or `rebalanceTo` (`remove`) |
+| `404` | `unknown_user` | Unknown customer, or one outside your organization (`get`, `freeze`…) — `freeze` and `unfreeze` take the uuid only; or unknown `manager` (`list`) |
 | `404` | `unknown_address` | `address`: that address does not belong to the account |
 | `409` | `user_already_assigned` | The person is already a **customer** of another organization. Being an employee elsewhere does not block anything: only the customer role is exclusive |
 | `409` | `account_unavailable` | The email belongs to an account still being created (less than 14 days ago) |
 | `409` | `collaboration_exists` | `create`: the email belongs to a person already linked to your organization |
 | `409` | `email_already_used` | `update`: another account holds that email |
 | `412` | `user_not_attachable` | The email belongs to an active account without a validated KYC |
-| `412` | `unable_to_delete_owner` | `remove`: the account owns your organization |
-| `412` | `unable_to_delete_has_managed_collaborations` | `remove`: the account is responsible for people, and `rebalanceTo` was not given |
-| `412` | `rebalance_target_insufficient_role` | `remove`: whoever takes over does not hold enough |
-| `412` | `unable_to_delete_has_balance` | `remove`: its EUR account is not empty |
-| `412` | `unable_to_delete_has_pending_movement` | `remove`: a bank movement is in progress |
-| `412` | `unable_to_delete_has_crypto` | `remove`: one of its custody wallets is not empty |
-| `412` | `unable_to_delete_has_custody_movement` | `remove`: a custody movement is in progress |
-| `412` | `unable_to_delete_has_staking` | `remove`: a staking position is open |
-| `412` | `unable_to_delete_has_trading_order` | `remove`: an order is in progress |
-| `412` | `unable_to_delete_has_open_transaction` | `remove`: a transaction of the account is still open |
-| `412` | `unable_to_delete_has_strategy` | `remove`: the account is a bot, and one of its strategies of the automated trading module is not `CLOSED` yet |
-| `412` | `unable_to_delete_assigned_bot` | `remove`: the account is a bot that still serves a module |
 | `417` | `missing_address_identifier` | `address`: `address` alone on an account that has an address already, or none of `address`, `uuid` and `main` |
 | `422` | `invalid_include_closed` | `includeClosed` is not a boolean value |
 | `422` | `invalid_include_revoked` | `includeRevoked` is neither `true` nor `false` |

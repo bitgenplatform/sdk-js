@@ -5,12 +5,12 @@ import type {
   Core,
   Created,
   Page,
-  PageParams,
   StakeParams,
   StakingAmountParams,
   StakingListParams,
   StakingMovement,
   StakingOperation,
+  StakingOperationsParams,
   StakingPortfolio,
   StakingPosition,
   UserRef,
@@ -66,9 +66,11 @@ export class StakingResource {
     await this.http.put(`/staking/${pathSegment(idOf(position, 'position'), 'position')}/unstake`, amountBody(params))
   }
 
-  /** Staking operations of a customer */
-  async operations(user: UserRef, params: PageParams = {}): Promise<Page<StakingOperation>> {
-    return await this.http.get(`/staking/${pathSegment(resolveUuid(user), 'user')}/operations`, { ...params })
+  /** Staking operations of a customer — with `movement`, those of one position only */
+  async operations(user: UserRef, params: StakingOperationsParams = {}): Promise<Page<StakingOperation>> {
+    const path = `/staking/${pathSegment(resolveUuid(user), 'user')}/operations`
+    const { movement, ...page } = params
+    return await this.http.get(path, { ...page, movement: movement === undefined ? undefined : idOf(movement, 'movement') })
   }
 
   /** EUR balances and curves (capital, revenues) of a customer's staking */

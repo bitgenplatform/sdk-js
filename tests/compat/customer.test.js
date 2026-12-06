@@ -203,36 +203,12 @@ test('customer.update: a key giving a detail, or a bad detail, is refused before
   assert.equal(api.seen.length, before)
 })
 
-test('customer.remove → DELETE /account/{user}, with a session', async () => {
-  assert.equal(await session.customer.remove(UUID), undefined)
-  assert.equal(api.last().method, 'DELETE')
-  assert.equal(api.last().url, `/account/${UUID}`)
-  assert.deepEqual(api.lastBody(), {})
-  assert.equal(api.last().headers.authorization, `Bearer ${TOKEN}`)
-  await session.customer.remove({ uuid: UUID }, { rebalanceTo: 'manager-uuid' })
-  assert.deepEqual(api.lastBody(), { rebalanceTo: 'manager-uuid' })
-  const before = api.seen.length
-  await assert.rejects(() => client.customer.remove(UUID), { name: 'TypeError', message: 'client.customer.remove() needs a session: give login and password, or a token, in the configuration' })
-  for (const rebalanceTo of ['', ' ', 5, null]) {
-    await assert.rejects(() => session.customer.remove(UUID, { rebalanceTo }), { name: 'TypeError', message: 'rebalanceTo must be a non-empty string' })
-  }
-  for (const bad of ['', { uuid: '' }]) {
-    await assert.rejects(() => session.customer.remove(bad), { name: 'TypeError', message: 'user must be a non-empty uuid or email, or a model with a non-empty uuid' })
-  }
-  assert.equal(api.seen.length, before)
-})
-
-test('customer.update and remove → BitgenError { status, code }', async () => {
-  const cases = [[409, 'email_already_used'], [400, 'invalid_fin'], [403, 'platform_admin_required'], [412, 'unable_to_delete_has_balance'],
-    [412, 'unable_to_delete_has_managed_collaborations'], [412, 'rebalance_target_insufficient_role']]
-  for (const [status, code] of cases) {
+test('customer.update → BitgenError { status, code }', async () => {
+  for (const [status, code] of [[409, 'email_already_used'], [400, 'invalid_fin']]) {
     const failing = await startMockApi({ '/account/login': [202, { uuid: 'user-uuid', session: SESSION }], [`/account/${UUID}`]: error(status, code) })
     try {
       const { client: c } = clientFor(failing.port, { apiKey: undefined, login: 'jb@bitgen.com', password: 'secret-password' })
-      const call = code.startsWith('unable') || code.startsWith('rebalance') || code.startsWith('platform')
-        ? () => c.customer.remove(UUID, { rebalanceTo: 'm' })
-        : () => c.customer.update(UUID, { email: 'a@b.c', fin: 'F' })
-      await rejectsWith(call, status, code)
+      await rejectsWith(() => c.customer.update(UUID, { email: 'a@b.c', fin: 'F' }), status, code)
     } finally {
       failing.stop()
     }

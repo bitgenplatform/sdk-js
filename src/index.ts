@@ -142,6 +142,7 @@ export type {
   StakeParams,
   StakingListParams,
   StakingAmountParams,
+  StakingOperationsParams,
   WebhookType,
   Subscriber,
   WebhookSubscriptions,

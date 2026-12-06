@@ -19,10 +19,10 @@ Examples use `client`, a configured `BitgenClient` ([Configuration](../configura
 | `get(movement)` | Reads one movement and its position | `StakingMovement` |
 | `rewards(position, params?)` | Claims the rewards of a position | `void` |
 | `unstake(position, params?)` | Leaves a position, partially or entirely | `void` |
-| `operations(user, params?)` | Lists the staking operations of a customer | `Page<StakingOperation>` |
+| `operations(user, params?)` | Lists the staking operations of a customer — or of one of their positions | `Page<StakingOperation>` |
 | `portfolio(user)` | Reads the EUR balances and curves of a customer's staking | `StakingPortfolio` |
 
-TypeScript types of this resource, exported by the package: `StakingPosition`, `StakingMovement`, `StakingOperation`, `StakingPortfolio`, `StakeParams`, `StakingListParams`, `StakingAmountParams` — the constants `StakingMovementState`, `StakingMovementKind`, `StakingPositionState` (also types) — plus the shared `UserRef`, `UserSummary`, `OrganizationSummary`, `AssetRef`, `AssetInput`, `Created`, `Amount`, `PageParams`, `Core`, `CoreRef`.
+TypeScript types of this resource, exported by the package: `StakingPosition`, `StakingMovement`, `StakingOperation`, `StakingPortfolio`, `StakeParams`, `StakingListParams`, `StakingAmountParams`, `StakingOperationsParams` — the constants `StakingMovementState`, `StakingMovementKind`, `StakingPositionState` (also types) — plus the shared `UserRef`, `UserSummary`, `OrganizationSummary`, `AssetRef`, `AssetInput`, `Created`, `Amount`, `PageParams`, `Core`, `CoreRef`.
 
 ## Providers
 
@@ -208,12 +208,13 @@ The amount is deducted from the position immediately; the transfer is executed b
 ## Operations
 
 ```
-client.staking.operations(user: UserRef, params?: PageParams): Promise<Page<StakingOperation>>
+client.staking.operations(user: UserRef, params?: StakingOperationsParams): Promise<Page<StakingOperation>>
 ```
 
 | Parameter | Type | Description |
 |---|---|---|
 | `params.offset`, `params.limit` | `number` | [Pagination](../concepts.md#pagination) |
+| `params.movement` | `string \| StakingMovement` | Only the operations of this position: the uuid `stake` answers, or a `StakingMovement` of `list` or `movements` — its `reward` and `claim` entries included, and `count` counts them alone. A movement the API does not know, or not of this customer, answers an empty page |
 
 ```ts
 const { count, items } = await client.staking.operations('CUSTOMER_UUID', { offset: 0, limit: 50 })
@@ -221,6 +222,10 @@ const { count, items } = await client.staking.operations('CUSTOMER_UUID', { offs
 for (const operation of items) {
   console.log(operation.date, operation.event, operation.amount, operation.value)   // 1701000000 'reward' '0.0123' 25.1
 }
+
+// the history of one position: the uuid `stake` answered
+const history = await client.staking.operations('CUSTOMER_UUID', { movement: 'MOVEMENT_UUID' })
+console.log(history.items.map((operation) => operation.event))
 ```
 
 Returns a page of `StakingOperation`: `txId` (journal entry id), `movement` (uuid of the movement of the position — `reward` and `claim` entries carry it too — or `null`), `asset` (iso), `kind` (`StakingMovementKind.STAKE`, `UNSTAKE`, `WITHDRAW` or `REWARD` — `REWARD` for the `reward` and `claim` entries), `amount` (asset units, as a string), `price` (EUR price of the asset at that time), `value` (EUR value), `event` (`validated`, `failed`, `canceled`, `reward`, `claim` or `closed` — other values may appear), `provider` (connector name), `date` (epoch seconds). An unknown customer, or one outside your organization, answers `404 unknown_staking`.

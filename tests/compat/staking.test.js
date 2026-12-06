@@ -15,7 +15,7 @@ const MOVEMENT_ITEM = {
   owner: { uuid: UUID, state: 'ENABLED', login: 'jean@valjean.fr', account: { firstname: 'Jean', lastname: 'Valjean', fin: null } },
   asset: { uuid: 'a', iso: 'ETH', label: 'Ethereum' }, organization: null,
 }
-const OPERATION = { txId: 't1', movement: MOVEMENT, asset: 'ETH', kind: 'STAKE', amount: '2', price: 2500, value: 5000, event: 'created', provider: 'bitgen_eth', date: 1700000000 }
+const OPERATION = { txId: 't1', movement: MOVEMENT, asset: 'ETH', kind: 'STAKE', amount: '2', price: 2500, value: 5000, event: 'validated', provider: 'bitgen_eth', date: 1700000000 }
 const PORTFOLIO = { uuid: 'p', balances: { capital: 5000, revenues: 12.5 }, histories: { capital: HISTORY, revenues: HISTORY } }
 
 const json = (res, status, payload) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(payload)) }
@@ -95,8 +95,21 @@ test('staking.rewards / unstake → PUT /staking/{position}/…, {} or { amount 
 test('staking.operations / portfolio → GET /staking/{user}/…', async () => {
   assert.deepEqual(await client.staking.operations('john@doe.com', { offset: 10, limit: 50 }), { count: 1, items: [OPERATION] })
   assert.equal(api.last().url, '/staking/john%40doe.com/operations?offset=10&limit=50')
+  // one position: by its uuid or by the movement read, `reward` and `claim` included
+  await client.staking.operations('john@doe.com', { movement: MOVEMENT })
+  assert.equal(api.last().url, `/staking/john%40doe.com/operations?movement=${MOVEMENT}`)
+  await client.staking.operations('john@doe.com', { offset: 0, limit: 20, movement: MOVEMENT_ITEM })
+  assert.equal(api.last().url, `/staking/john%40doe.com/operations?offset=0&limit=20&movement=${MOVEMENT_ITEM.uuid}`)
   assert.deepEqual(await client.staking.portfolio(UUID), PORTFOLIO)
   assert.equal(api.last().url, `/staking/${UUID}/portfolio`)
+})
+
+test('staking.operations refuses an empty movement before any request', async () => {
+  const before = api.seen.length
+  for (const movement of ['', '  ', { uuid: '' }, null, 5]) {
+    await assert.rejects(() => client.staking.operations(UUID, { movement }), { name: 'TypeError', message: 'movement must be a non-empty string, or a model with a non-empty uuid' })
+  }
+  assert.equal(api.seen.length, before)
 })
 
 test('staking errors → BitgenError { status, code }', async () => {
