@@ -62,10 +62,22 @@ const ROUTES = {
     const body = raw === '' ? {} : JSON.parse(raw)
     const answer = req.method === 'POST'
       ? { uuid: USER }
-      : (body.code === 'no-session' ? { uuid: USER } : { uuid: USER, organizations: ME.organizations, session: SESSION })
+      : (ACTIVATIONS[body.code] ?? { uuid: USER, organizations: ME.organizations, session: SESSION })
     res.writeHead(req.method === 'POST' ? 201 : 202, { 'content-type': 'application/json' })
     res.end(JSON.stringify(answer))
   },
+}
+
+// what an activation may answer, by the code it was given
+const ACTIVATIONS = {
+  'no-session': { uuid: USER },
+  'null-session': { uuid: USER, session: null },
+  'tfa': { token: TOKEN, checker: 'tfa', isAuth: false },
+  'bad-token': { uuid: USER, organizations: ME.organizations, session: { ...SESSION, accessToken: 'tok\r\nInjected: yes' } },
+  'tfa-without-token': { uuid: USER, checker: 'tfa', isAuth: false },
+  'empty': [],
+  'blank-uuid': { uuid: '' },
+  'numeric-uuid': { uuid: 42 },
 }
 
 let api
@@ -174,14 +186,26 @@ test('the public calls send no credentials, and sign nobody in', async () => {
   assert.equal(api.seen.length, before + 3)
 })
 
-test('account.activate answers the session the API opened, or null', async () => {
+test('account.activate answers the session the API opened, or the uuid of the account', async () => {
   const opened = await keyed.account.activate({ uuid: USER, hash: 'a-hash', password: NEW_PASSWORD })
   assert.deepEqual(opened, { user: USER, token: TOKEN, startAt: 1796154520, endAt: 1796158120, rememberMe: false, isTfaRequired: false, organizations: ME.organizations })
   assert.equal(api.last().method, 'PATCH')
   assert.equal(api.last().url, '/account/register')
   assert.equal(api.last().headers.authorization, undefined)
-  // an account that may not sign in is only confirmed: no session to carry
-  assert.equal(await keyed.account.activate({ code: 'no-session' }), null)
+  // an account an organization created opens no session with its code: the uuid sets its password next
+  assert.deepEqual(await keyed.account.activate({ hash: 'a-hash', code: 'no-session' }), { uuid: USER })
+  assert.deepEqual(JSON.parse(api.last().body), { hash: 'a-hash', code: 'no-session' })
+  assert.deepEqual(await keyed.account.activate({ code: 'null-session' }), { uuid: USER })
+  // a second factor still awaited is a session to complete, not a confirmation
+  assert.deepEqual(await keyed.account.activate({ code: 'tfa' }), { user: null, token: TOKEN, startAt: null, endAt: null, rememberMe: false, isTfaRequired: true, organizations: null })
+})
+
+test('account.activate reports an answer that carries neither a session it can send nor a uuid', async () => {
+  for (const code of ['bad-token', 'tfa-without-token', 'empty', 'blank-uuid', 'numeric-uuid']) {
+    const before = api.seen.length
+    await rejectsWith(() => keyed.account.activate({ code }), 0, 'session_not_opened')
+    assert.equal(api.seen.length, before + 1, code)
+  }
 })
 
 test('auth.use carries the session an activation answered', async () => {

@@ -1,3 +1,11 @@
+## [1.2.7] - 2026-12-07
+
+### Breaking
+- `client.account.activate()` answers `AuthSession | Created` instead of `AuthSession | null`: where the API opens no session, it answers the uuid of the account, `{ uuid }` — the activation of an account an organization created, with the `hash` and the `code` of its link, whose password is then set with that uuid, the `hash` and the `password`; and both calls for an account that may not sign in. `'token' in answer` tells a session from it. An answer that carries neither a session the SDK can send nor a uuid fails with `session_not_opened` (status `0`) rather than answering `null`
+
+### Changed
+- Documentation: [Your account](readme/resource/account.md#activate) gives the two calls of an account an organization created, in their order, and the refusals an activation may answer — `410 service_closed`, and those of the sign-in that follows it: `401 login_failed`, `423 service_closed`, `429 account_throttled`; `setup.needActivation` keeps the value given at creation, the `state` of the customer says whether they have activated ([Customers](readme/resource/customer.md)); `412 not_pending_activation` answers an account created without an activation email, and one already activated receives that email again ([Invitations](readme/resource/invitation.md#resendactivation))
+
 ## [1.2.6] - 2026-12-06
 
 ### Added

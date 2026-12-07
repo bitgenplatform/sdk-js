@@ -90,7 +90,7 @@ const sentTo = await client.invitation.resendActivation('CUSTOMER_UUID')
 console.log(sentTo.uuid)                     // 'CUSTOMER_UUID'
 ```
 
-An account already activated answers `412 not_pending_activation`, and one outside the organization `404 unknown_customer`.
+An account created without an activation email answers `412 not_pending_activation`, and one outside the organization `404 unknown_customer`. BITGEN does not check that the account still awaits its activation: one already activated receives the email again — read its `state` first, `CREATED` until it activates.
 
 ## Errors
 
@@ -107,7 +107,7 @@ In addition to the [common errors](../errors.md#common-errors):
 | `404` | `unknown_customer` | No such account in the organization |
 | `412` | `invitation_not_waiting` | The link no longer awaits an answer |
 | `412` | `organization_not_enabled` | The organization that invited is not active |
-| `412` | `not_pending_activation` | The account has already activated |
+| `412` | `not_pending_activation` | The account was created without an activation email |
 
 ## Related
 

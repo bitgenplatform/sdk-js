@@ -404,6 +404,16 @@ const accountSettings: UpdateAccountParams = { theme: 'dark', locale: Locale.EN,
 const tfaParams: TfaParams = { mode: TfaMode.ENABLED, code: '123456', secret: 's' }
 const registerParams: RegisterParams = { login: 'a@b.c', password: 'p', locale: Locale.FR }
 const activateParams: ActivateParams = { code: 'c' }
+export const activation = (): Promise<AuthSession | Created> => client.account.activate(activateParams)
+// an activation that opened no session answers the uuid with which the password is set next
+export const passwordSet = async (): Promise<string | null> => {
+  const answer = await client.account.activate({ hash: 'h', code: 'c' })
+  if ('token' in answer) return answer.token
+  const next = await client.account.activate({ uuid: answer.uuid, hash: 'h', password: 'p' })
+  return 'token' in next ? next.token : null
+}
+// @ts-expect-error an activation may open no session: its token is read once the answer is narrowed
+export const unnarrowed = async (): Promise<string> => (await client.account.activate(activateParams)).token
 const newMode: UpdateOrganizationParams = { mode: OrganizationMode.PREMIUM }
 const addCollaborator: AddCollaboratorParams = { collaborator: 'u', roles: [CollaborationRole.COMPLIANCE] }
 const collaboratorFilters: CollaboratorListParams = { strict: true, manager: 'u', includeClosed: false }

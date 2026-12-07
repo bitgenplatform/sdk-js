@@ -1,6 +1,6 @@
 import { BitgenError } from './error.js'
 import type { HttpMethod } from './http.js'
-import type { AuthSession, BitgenConfig, UserOrganization } from './types/index.js'
+import type { AuthSession, BitgenConfig, Created, UserOrganization } from './types/index.js'
 
 /** Where a session is opened, completed and closed */
 const LOGIN_PATH = '/account/login'
@@ -46,7 +46,7 @@ export interface LoginAnswer {
 
 /**
  * What a sign-in — or an activation that opens one — answered, read as a session. `null` when the answer carries
- * no token to send: an activation that only confirms the account, or an answer a malformed token would spoil.
+ * no token to send: an activation that answered the uuid of the account alone, or an answer a malformed token would spoil.
  */
 export function readSession(answer: LoginAnswer | undefined): AuthSession | null {
   const session = answer?.session
@@ -64,6 +64,22 @@ export function readSession(answer: LoginAnswer | undefined): AuthSession | null
     isTfaRequired: tfaPending,
     organizations: tfaPending ? null : organizationsOf(answer),
   }
+}
+
+/**
+ * What an activation answered: the session it opened, or `{ uuid }` when it opened none. An answer that carries a
+ * session the SDK cannot send, or neither a session nor a uuid, is reported rather than read as a confirmation.
+ */
+export function readActivation(answer: LoginAnswer | undefined): AuthSession | Created {
+  const session = readSession(answer)
+  if (session !== null) {
+    return session
+  }
+  const uuid = answer?.uuid
+  if (answer?.session == null && answer?.checker == null && typeof uuid === 'string' && uuid !== '') {
+    return { uuid }
+  }
+  throw sdkError('session_not_opened')
 }
 
 /** The organizations an answer carries — `[]` when the API answered `null` (the user works in none) or nothing */

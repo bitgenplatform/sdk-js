@@ -1,4 +1,4 @@
-import { organizationsOf, readSession, type LoginAnswer } from '../auth.js'
+import { organizationsOf, readActivation, type LoginAnswer } from '../auth.js'
 import type { HttpClient } from '../http.js'
 import type {
   AccountAddressParams,
@@ -102,16 +102,17 @@ export class AccountResource {
 
   /**
    * Activates an account, or sets the password of one an organization created. No credentials are sent.
-   * Answers the session the API opened — carry it with `client.auth.use(session.token)` — or `null` when the
-   * account may not sign in and the API only confirmed it.
+   * Answers the session the API opened — carry it with `client.auth.use(session.token)` — or `{ uuid }` when it
+   * opened none: an account an organization created, activated with its code, then sets its password with that
+   * uuid; an account that may not sign in is only confirmed.
    */
-  async activate(params: ActivateParams): Promise<AuthSession | null> {
+  async activate(params: ActivateParams): Promise<AuthSession | Created> {
     const answer = await this.http.send<LoginAnswer | undefined>(
       REGISTER_PATH,
       { method: 'PATCH', body: { ...params }, secrets: secretsOf(params.password) },
       {},
     )
-    return readSession(answer)
+    return readActivation(answer)
   }
 }
 

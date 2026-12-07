@@ -106,8 +106,9 @@ export interface RegisterParams {
 }
 
 /**
- * Two forms: `uuid` with `hash` and a `password` sets the password of an account an organization created, and
- * `code` (with `hash` when no `uuid` is given) activates the account.
+ * Two forms: `code` (with `hash` when no `uuid` is given) activates the account — the link of the activation
+ * email carries `hash` and `code` —, and `uuid` with `hash` and a `password` sets the password of an account an
+ * organization created, once activated: `uuid` is the one its activation answered.
  */
 export interface ActivateParams {
   uuid?: string

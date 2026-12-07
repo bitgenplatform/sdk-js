@@ -98,7 +98,10 @@ export interface CustomerSetup {
   locale: string
   /** Category chosen at signup (`OrganizationCategory.CUSTOMER`, `B2B`) — a string on the API's side: any other value stays as is */
   choosenOrganization: OrganizationCategory | (string & {})
-  /** Activation email pending: the customer is invisible to bank / custody / trading / staking until they activate */
+  /**
+   * Whether the customer was created with an activation email — the value given at creation, kept once they
+   * activate: `state` says whether they have (`CREATED` until then)
+   */
   needActivation: boolean
   notify: boolean
   onboarding?: boolean
